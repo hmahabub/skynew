@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if machine %}Edit{% else %}Add{% endif %} Machine - SkyTex ERP{% endblock %}
+{% block title %}{% if machine %}Edit{% else %}Add{% endif %} Machine - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if machine %}Edit{% else %}Add{% endif %} Machine{% endblock %}
 

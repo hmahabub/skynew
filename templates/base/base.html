@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SkyTex ERP - {% block title %}Enterprise Resource Planning{% endblock %}</title>
+    <title>{% block title %}{{ COMPANY.erp_name }}{% endblock %}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -18,9 +18,77 @@
             font-size: 80%;
         }
 
+        /* Theme colours - change these to re-theme the whole app. */
+        :root {
+            --brand-start: #0f766e;
+            --brand-end: #0e7490;
+            --brand-accent: #115e59;
+            --brand-rgb: 15, 118, 110;
+            --brand-gradient: linear-gradient(135deg, var(--brand-start) 0%, var(--brand-end) 100%);
+            /* lighter version for text on the dark sidebar */
+            --brand-light-gradient: linear-gradient(135deg, #5eead4, #67e8f9);
+        }
+
+        /* Bootstrap's "primary" (buttons, links, badges, pagination, focus)
+           follows the theme instead of its default blue. */
+        a { color: var(--brand-start); }
+        a:hover { color: var(--brand-accent); }
+        .btn-primary,
+        .btn-primary:disabled {
+            background-color: var(--brand-start);
+            border-color: var(--brand-start);
+        }
+        .btn-primary:hover, .btn-primary:focus, .btn-primary:active, .btn-primary.active {
+            background-color: var(--brand-accent) !important;
+            border-color: var(--brand-accent) !important;
+        }
+        .btn-outline-primary { color: var(--brand-start); border-color: var(--brand-start); }
+        .btn-outline-primary:hover, .btn-outline-primary:active {
+            background-color: var(--brand-start) !important;
+            border-color: var(--brand-start) !important;
+            color: #fff;
+        }
+        .btn-check:focus + .btn, .btn:focus { box-shadow: 0 0 0 .2rem rgba(var(--brand-rgb), .3); }
+        .bg-primary { background-color: var(--brand-start) !important; }
+        .text-primary { color: var(--brand-start) !important; }
+        .border-primary { border-color: var(--brand-start) !important; }
+        .nav-pills .nav-link.active { background-color: var(--brand-start); }
+        .nav-pills .nav-link { color: var(--brand-start); }
+        .page-item.active .page-link { background-color: var(--brand-start); border-color: var(--brand-start); }
+        .page-link { color: var(--brand-start); }
+        .form-control:focus, .form-select:focus {
+            border-color: rgba(var(--brand-rgb), .6);
+            box-shadow: 0 0 0 .2rem rgba(var(--brand-rgb), .2);
+        }
+        .form-check-input:checked { background-color: var(--brand-start); border-color: var(--brand-start); }
+
+        /* Filled buttons sitting straight on the coloured page background
+           (page header, filter bar) would vanish into it - make them white. */
+        .content-wrapper .page-header .btn-gradient,
+        .content-wrapper .page-header .btn-primary,
+        .content-wrapper .filter-section .btn-primary {
+            background: #fff !important;
+            border-color: #fff !important;
+            color: var(--brand-accent) !important;
+            font-weight: 600;
+        }
+        .content-wrapper .page-header .btn-gradient:hover,
+        .content-wrapper .page-header .btn-primary:hover,
+        .content-wrapper .filter-section .btn-primary:hover {
+            background: rgba(255, 255, 255, 0.85) !important;
+        }
+        .content-wrapper .filter-section .btn-outline-secondary {
+            color: #fff;
+            border-color: rgba(255, 255, 255, 0.8);
+        }
+        .content-wrapper .filter-section .btn-outline-secondary:hover {
+            color: var(--brand-accent);
+            background: #fff;
+        }
+
         body {
             font-family: 'Inter', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--brand-gradient);
             min-height: 100vh;
         }
 
@@ -111,7 +179,7 @@
             font-size: 19px;
             font-weight: 700;
             margin: 0;
-            background: linear-gradient(135deg, #667eea, #764ba2);
+            background: var(--brand-light-gradient);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
@@ -140,7 +208,7 @@
         }
         
         .menu-item.active {
-            background: linear-gradient(90deg, #667eea, #764ba2);
+            background: linear-gradient(90deg, var(--brand-start), var(--brand-end));
             border-left: 4px solid #fff;
         }
         
@@ -156,7 +224,7 @@
             margin-right: 10px;
         }
         
-        /* Tabs sit straight on the purple page background - make the
+        /* Tabs sit straight on the coloured page background - make the
            inactive ones visible (white text on a light tint). Tabs inside
            a white card keep Bootstrap's normal look. */
         .content-wrapper .nav-tabs {
@@ -174,12 +242,12 @@
             color: #fff;
         }
         .content-wrapper .nav-tabs .nav-link.active {
-            color: #4c3a9b;
+            color: var(--brand-accent);
             background: #fff;
             border-color: #fff;
             font-weight: 600;
         }
-        /* Page titles, their buttons and filter labels also sit on the purple. */
+        /* Page titles, their buttons and filter labels also sit on the page background. */
         .content-wrapper .page-header h5 { color: #fff; }
         .content-wrapper .page-header .text-muted { color: rgba(255, 255, 255, 0.8) !important; }
         .content-wrapper .page-header .btn-outline-primary,
@@ -189,14 +257,14 @@
         }
         .content-wrapper .page-header .btn-outline-primary:hover,
         .content-wrapper .page-header .btn-outline-secondary:hover {
-            color: #4c3a9b;
+            color: var(--brand-accent);
             background: #fff;
             border-color: #fff;
         }
         .content-wrapper .filter-section .form-label { color: #fff; }
         .content-wrapper .stat-card .nav-tabs { border-bottom: 1px solid #dee2e6; }
         .content-wrapper .stat-card .nav-tabs .nav-link { color: #495057; background: #f1f3f5; border-color: #dee2e6; }
-        .content-wrapper .stat-card .nav-tabs .nav-link.active { color: #4c3a9b; background: #fff; }
+        .content-wrapper .stat-card .nav-tabs .nav-link.active { color: var(--brand-accent); background: #fff; }
 
         .content-wrapper {
             margin-left: 220px;
@@ -234,14 +302,14 @@
         }
         
         .btn-gradient {
-            background: linear-gradient(135deg, #667eea, #764ba2);
+            background: linear-gradient(135deg, var(--brand-start), var(--brand-end));
             color: white;
             border: none;
         }
         
         .btn-gradient:hover {
             transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102,126,234,0.4);
+            box-shadow: 0 5px 15px rgba(var(--brand-rgb),0.4);
             color: white;
         }
         .sidebar-menu .collapse a:hover {
@@ -277,21 +345,21 @@
 <body>
     <div class="sidebar">
         <div class="sidebar-header">
-            <h3>SkyTex ERP</h3>
+            <h3>{{ COMPANY.erp_name }}</h3>
             <p>Enterprise Resource Planning</p>
         </div>
         <div class="sidebar-menu">
             <!-- Main (Accounts-driven) dashboard hidden from nav for now -
                  Warehouse/Inventory is the primary module in use; see
                  apps/dashboard/views.py, which now redirects '/' there. -->
-            <!-- <div class="menu-item {% if active == 'dashboard' %}active{% endif %}">
+            <div class="menu-item {% if active == 'dashboard' %}active{% endif %}">
                 <a href="{% url 'dashboard:dashboard' %}">
                     <i class="fas fa-tachometer-alt"></i>
                     <span>Dashboard</span>
                 </a>
-            </div> -->
+            </div>
 
-            <!-- <div class="menu-item">
+            <div class="menu-item">
                 <a data-bs-toggle="collapse" href="#hrMenu" role="button"
                    aria-expanded="{% if active == 'hr' %}true{% else %}false{% endif %}"
                    aria-controls="hrMenu">
@@ -302,85 +370,37 @@
 
                 <div class="collapse {% if active == 'hr' %}show{% endif %}" id="hrMenu">
                     <div class="ps-4 mt-2">
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:hr_dashboard' %}">
-                            <i class="fas fa-tachometer-alt me-2"></i> Dashboard
+                        <a class="d-block py-2 text-white text-decoration-none" href="{% url 'hr:hr_dashboard' %}">
+                            <i class="fas fa-tachometer-alt me-2"></i> HR Dashboard
                         </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:employee_list' %}">
+                        <div class="small text-uppercase text-white-50 mt-2" style="font-size:.7rem;letter-spacing:.05em">People</div>
+                        <a class="d-block py-2 text-white text-decoration-none" href="{% url 'hr:employee_list' %}">
                             <i class="fas fa-user-friends me-2"></i> Employees
                         </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:add_employee' %}">
-                            <i class="fas fa-user-plus me-2"></i> Add Employee
+                        <div class="small text-uppercase text-white-50 mt-2" style="font-size:.7rem;letter-spacing:.05em">Attendance &amp; Leave</div>
+                        <a class="d-block py-2 text-white text-decoration-none" href="{% url 'hr:attendance_view' %}">
+                            <i class="fas fa-calendar-check me-2"></i> Daily Attendance
                         </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:attendance_view' %}">
-                            <i class="fas fa-calendar-check me-2"></i> Attendance
+                        <a class="d-block py-2 text-white text-decoration-none" href="{% url 'hr:leave_requests' %}">
+                            <i class="fas fa-calendar-minus me-2"></i> Leave
                         </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:bulk_attendance' %}">
-                            <i class="fas fa-users-cog me-2"></i> Bulk Attendance
-                        </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:export_attendance' %}">
-                            <i class="fas fa-file-csv me-2"></i> Export Attendance
-                        </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:leave_requests' %}">
-                            <i class="fas fa-calendar-minus me-2"></i> Leave Requests
-                        </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:apply_leave' %}">
-                            <i class="fas fa-paper-plane me-2"></i> Apply Leave
-                        </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:payroll_list' %}">
+                        <div class="small text-uppercase text-white-50 mt-2" style="font-size:.7rem;letter-spacing:.05em">Pay</div>
+                        <a class="d-block py-2 text-white text-decoration-none" href="{% url 'hr:payroll_list' %}">
                             <i class="fas fa-money-check-alt me-2"></i> Payroll
                         </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:generate_payroll' %}">
-                            <i class="fas fa-file-invoice-dollar me-2"></i> Generate Payroll
-                        </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:production_tracking' %}">
+                        <a class="d-block py-2 text-white text-decoration-none" href="{% url 'hr:production_tracking' %}">
                             <i class="fas fa-industry me-2"></i> Production
                         </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:department_list' %}">
+                        <div class="small text-uppercase text-white-50 mt-2" style="font-size:.7rem;letter-spacing:.05em">Setup</div>
+                        <a class="d-block py-2 text-white text-decoration-none" href="{% url 'hr:department_list' %}">
                             <i class="fas fa-building me-2"></i> Departments
                         </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:add_department' %}">
-                            <i class="fas fa-plus-circle me-2"></i> Add Department
+                        <a class="d-block py-2 text-white text-decoration-none" href="{% url 'hr:designation_list' %}">
+                            <i class="fas fa-id-badge me-2"></i> Designations
                         </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:designation_list' %}">
-                            <i class="fas fa-building me-2"></i> Designation
-                        </a>
-
-                        <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'hr:add_designation' %}">
-                            <i class="fas fa-plus-circle me-2"></i> Add Designation
-                        </a>
-
                     </div>
                 </div>
-            </div> -->
+            </div>
 
             <!-- Accounting hidden from nav for now - Warehouse/Inventory is
                  the primary module in use; the views/URLs still work if
@@ -438,8 +458,8 @@
 
 
                         <a class="d-block py-2 text-white text-decoration-none"
-                           href="{% url 'accounts:lc_list' %}">
-                            <i class="fas fa-file-contract me-2"></i> Letters of Credit
+                           href="{% url 'accounts:lc_loans' %}">
+                            <i class="fas fa-hand-holding-usd me-2"></i> LC Loans
                         </a>
 
                         <a class="d-block py-2 text-white text-decoration-none"
@@ -468,6 +488,32 @@
                             <i class="fas fa-chart-pie me-2"></i> Financial Reports
                         </a>
 
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if CAN_USE_COMMERCIAL %}
+            <!-- Commercial: PIs and LC documents. Admins and the Commercial group. -->
+            <div class="menu-item">
+                <a data-bs-toggle="collapse" href="#commercialMenu" role="button"
+                   aria-expanded="{% if active == 'commercial' %}true{% else %}false{% endif %}"
+                   aria-controls="commercialMenu">
+                    <i class="fas fa-globe-asia"></i>
+                    <span>Commercial</span>
+                    <i class="fas fa-chevron-down float-end mt-1"></i>
+                </a>
+
+                <div class="collapse {% if active == 'commercial' %}show{% endif %}" id="commercialMenu">
+                    <div class="ps-4 mt-2">
+                        <a class="d-block py-2 text-white text-decoration-none"
+                           href="{% url 'commercial:pi_list' %}">
+                            <i class="fas fa-file-invoice me-2"></i> Proforma Invoices
+                        </a>
+                        <a class="d-block py-2 text-white text-decoration-none"
+                           href="{% url 'commercial:lc_list' %}">
+                            <i class="fas fa-file-contract me-2"></i> Letters of Credit
+                        </a>
                     </div>
                 </div>
             </div>
@@ -578,7 +624,7 @@
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li><a class="dropdown-item" href="#"><i class="fas fa-user"></i> Profile</a></li>
-                            <li><a class="dropdown-item" href="#"><i class="fas fa-cog"></i> Settings</a></li>
+                            {% if user.is_superuser %}<li><a class="dropdown-item" href="{% url 'dashboard:company_settings' %}"><i class="fas fa-building"></i> Company Settings</a></li>{% endif %}
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="{% url 'logout' %}"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
                         </ul>
@@ -615,13 +661,15 @@
                 printArea.id = 'table-print-area';
                 document.body.appendChild(printArea);
             }
-            var title = document.title.replace(/ - SkyTex ERP/g, '').replace(/^SkyTex ERP\s*-?\s*/, '');
+            var erpName = '{{ COMPANY.erp_name|escapejs }}';
+            var title = document.title.split(' - ' + erpName).join('');
+            if (title.indexOf(erpName) === 0) title = title.slice(erpName.length).replace(/^\s*-?\s*/, '');
             var letterhead =
                 '<div id="print-letterhead">' +
-                    '<div class="print-company-name">SkyTex Apparel Limited</div>' +
-                    '<div class="print-company-tagline">(100% Export Oriented Readymade Garments Factory)</div>' +
-                    '<div class="print-company-address">Industrial Shade 01, Inside Modern National Cotton Mill Ltd.,</div>' +
-                    '<div class="print-company-address">5-B, Fouzdarhat Industrial Area, Jafrabad, Sitakund, Chattogram</div>' +
+                    '<div class="print-company-name">{{ COMPANY.company_name|force_escape|escapejs }}</div>' +
+                    {% if COMPANY.tagline %}'<div class="print-company-tagline">{{ COMPANY.tagline|force_escape|escapejs }}</div>' +{% endif %}
+                    {% for line in COMPANY.factory_address_lines %}'<div class="print-company-address">{{ line|force_escape|escapejs }}</div>' +
+                    {% endfor %}{% if COMPANY.contact_line %}'<div class="print-company-address">{{ COMPANY.contact_line|force_escape|escapejs }}</div>' +{% endif %}
                 '</div>';
             printArea.innerHTML = letterhead + '<h4>' + title + '</h4>' + table.outerHTML;
             document.body.classList.add('printing-table');

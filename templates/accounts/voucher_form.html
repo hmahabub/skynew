@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}New Expense Voucher - SkyTex ERP{% endblock %}
+{% block title %}New Expense Voucher - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}New Expense Voucher{% endblock %}
 
@@ -25,7 +25,10 @@
                         <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.project %}</div>
                         <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.cost_type %}</div>
                     </div>
-                    {% include 'accounts/includes/field.html' with field=form.supplier %}
+                    <div class="row">
+                        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.supplier %}</div>
+                        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.supplier_pi %}</div>
+                    </div>
                     <div class="row">
                         <div class="col-md-8">{% include 'accounts/includes/field.html' with field=form.description %}</div>
                         <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.amount %}</div>

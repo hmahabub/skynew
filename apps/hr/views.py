@@ -3,7 +3,10 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.db.models import Sum, Count, Q, Avg
 from django.core.paginator import Paginator
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse, HttpResponse, Http404
+from django.urls import reverse
+from decimal import InvalidOperation
+from django.contrib.auth.models import User
 from django.utils import timezone
 from datetime import datetime, timedelta, date
 from calendar import monthrange
@@ -13,7 +16,13 @@ import csv
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 
-from .models import Employee, Department, Designation, Attendance, Leave, Payroll, ProductionOutput, PieceRateSetting, Loan
+from django.db import transaction
+from django.views.decorators.http import require_POST
+
+from .models import (
+    Employee, Department, Designation, Attendance, Leave, Payroll, ProductionOutput, PieceRateSetting, Loan,
+    STANDARD_WORK_HOURS,
+)
 from .forms import EmployeeForm, AttendanceForm, LeaveForm, PayrollForm, ProductionOutputForm, PieceRateSettingForm, LoanForm, BulkAttendanceForm
 
 # Helper function for role-based access
@@ -126,12 +135,12 @@ def hr_dashboard(request):
         'active': 'hr',
         'page_title': 'HR Dashboard',
     }
-    
+
     # Employee Statistics
     context['total_employees'] = Employee.objects.filter(is_active=True).count()
     context['total_departments'] = Department.objects.count()
     context['total_designations'] = Designation.objects.count()
-    
+
     # Employee by category
     context['production_staff'] = Employee.objects.filter(
         is_active=True,
@@ -139,47 +148,47 @@ def hr_dashboard(request):
     ).count()
     context['supervisors'] = Employee.objects.filter(skill_category='supervisor', is_active=True).count()
     context['management'] = Employee.objects.filter(skill_category='management', is_active=True).count()
-    
+
     # Gender distribution
     context['male_employees'] = Employee.objects.filter(gender='male', is_active=True).count()
     context['female_employees'] = Employee.objects.filter(gender='female', is_active=True).count()
-    
+
     # Today's attendance
     today = date.today()
     context['today_attendance'] = Attendance.objects.filter(date=today).count()
     context['today_present'] = Attendance.objects.filter(date=today, status='present').count()
     context['today_absent'] = Attendance.objects.filter(date=today, status='absent').count()
     context['today_late'] = Attendance.objects.filter(date=today, is_late=True).count()
-    
+
     # Leave Statistics
     context['pending_leaves'] = Leave.objects.filter(status='pending').count()
     context['approved_leaves'] = Leave.objects.filter(status='approved').count()
-    
-    # Monthly Payroll Summary
+
+    # Monthly Payroll Summary (anything generated for this month, whatever its stage)
     current_month = date.today().month
     current_year = date.today().year
-    payrolls = Payroll.objects.filter(month=current_month, year=current_year, status='processed')
+    payrolls = Payroll.objects.filter(month=current_month, year=current_year).exclude(status='cancelled')
     context['monthly_payroll_total'] = payrolls.aggregate(total=Sum('net_payable'))['total'] or 0
     context['monthly_payroll_count'] = payrolls.count()
-    
+
     # Recent Activities
     context['recent_employees'] = Employee.objects.order_by('-created_at')[:5]
     context['recent_leaves'] = Leave.objects.order_by('-created_at')[:5]
     context['recent_attendances'] = Attendance.objects.order_by('-date')[:5]
-    
-    # Chart Data - Monthly Hiring
-    monthly_hiring = []
-    for i in range(6):
+
+    # Chart Data - Monthly Hiring, last 6 months (wrapping into last year in Jan-May)
+    monthly_hiring, months = [], []
+    for i in range(5, -1, -1):
         month = date.today().month - i
         year = date.today().year
         if month <= 0:
             month += 12
             year -= 1
-        count = Employee.objects.filter(joining_date__month=month, joining_date__year=year).count()
-        monthly_hiring.append(count)
-    context['monthly_hiring'] = monthly_hiring[::-1]
-    context['months'] = [date(date.today().year, m, 1).strftime('%B') for m in range(date.today().month-5, date.today().month+1)]
-    
+        monthly_hiring.append(Employee.objects.filter(joining_date__month=month, joining_date__year=year).count())
+        months.append(date(year, month, 1).strftime('%B'))
+    context['monthly_hiring'] = monthly_hiring
+    context['months'] = json.dumps(months)
+
     # Chart Data - Attendance Rate Last 7 Days
     attendance_rate = []
     for i in range(6, -1, -1):
@@ -190,7 +199,7 @@ def hr_dashboard(request):
         attendance_rate.append(rate)
     context['attendance_rate'] = attendance_rate
     context['attendance_days'] = [(date.today() - timedelta(days=i)).strftime('%a') for i in range(6, -1, -1)]
-    
+
     return render(request, 'hr/dashboard.html', context)
 
 @login_required
@@ -198,17 +207,17 @@ def hr_dashboard(request):
 def employee_list(request):
     """List all employees"""
     employees = Employee.objects.select_related('department', 'designation').all()
-    
+
     # Filter by department
     department = request.GET.get('department')
     if department:
         employees = employees.filter(department_id=department)
-    
+
     # Filter by skill
     skill = request.GET.get('skill')
     if skill:
         employees = employees.filter(skill_category=skill)
-    
+
     # Search
     search = request.GET.get('search')
     if search:
@@ -217,12 +226,12 @@ def employee_list(request):
             Q(employee_id__icontains=search) |
             Q(phone_number__icontains=search)
         )
-    
+
     # Pagination
     paginator = Paginator(employees, 20)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
-    
+
     context = {
         'active': 'hr',
         'page_title': 'Employee List',
@@ -240,20 +249,20 @@ def employee_list(request):
 def employee_detail(request, pk):
     """Employee details view"""
     employee = get_object_or_404(Employee, pk=pk)
-    
+
     # Get attendance for last 30 days
     last_30_days = date.today() - timedelta(days=30)
     recent_attendance = Attendance.objects.filter(employee=employee, date__gte=last_30_days).order_by('-date')[:30]
-    
+
     # Get leaves
     leaves = Leave.objects.filter(employee=employee).order_by('-start_date')[:10]
-    
+
     # Get payroll history
     payrolls = Payroll.objects.filter(employee=employee).order_by('-year', '-month')[:6]
-    
+
     # Get production outputs
     productions = ProductionOutput.objects.filter(employee=employee).order_by('-date')[:10]
-    
+
     context = {
         'active': 'hr',
         'page_title': f'Employee Details - {employee.full_name}',
@@ -275,20 +284,25 @@ def add_employee(request):
             employee = form.save(commit=False)
             employee.created_by = request.user
             employee.save()
-            
-            # Create user account if needed
+
+            # Optional login account - only with a password that's actually
+            # been entered (never a built-in default).
+            password = request.POST.get('password', '')
             if request.POST.get('create_user'):
-                username = employee.employee_id.lower()
-                password = request.POST.get('password', 'password123')
-                user = User.objects.create_user(username=username, password=password, email=employee.email)
-                employee.user = user
-                employee.save()
-            
+                if len(password) < 8 or password != request.POST.get('confirm_password', ''):
+                    messages.warning(request, "Employee saved, but no login was created: enter the same password "
+                                              "(at least 8 characters) twice to create one.")
+                else:
+                    user = User.objects.create_user(username=employee.employee_id.lower(), password=password,
+                                                    email=employee.email)
+                    employee.user = user
+                    employee.save(update_fields=['user'])
+
             messages.success(request, f'Employee {employee.full_name} added successfully!')
             return redirect('hr:employee_detail', pk=employee.pk)
     else:
         form = EmployeeForm()
-    
+
     context = {
         'active': 'hr',
         'page_title': 'Add Employee',
@@ -309,7 +323,7 @@ def edit_employee(request, pk):
             return redirect('hr:employee_detail', pk=employee.pk)
     else:
         form = EmployeeForm(instance=employee)
-    
+
     context = {
         'active': 'hr',
         'page_title': 'Edit Employee',
@@ -328,97 +342,131 @@ def delete_employee(request, pk):
         employee.save()
         messages.success(request, f'Employee {employee.full_name} deactivated successfully!')
         return redirect('hr:employee_list')
-    
+
     context = {
         'employee': employee,
     }
     return render(request, 'hr/employee_confirm_delete.html', context)
-
 @login_required
 @user_passes_test(is_hr_or_admin)
 def attendance_view(request):
-    """Attendance management"""
-    date_filter = request.GET.get('date', date.today())
-    if isinstance(date_filter, str):
-        date_filter = datetime.strptime(date_filter, '%Y-%m-%d').date()
-    
-    attendances = Attendance.objects.filter(date=date_filter).select_related('employee')
-    
+    """
+    Daily attendance register: every active employee on one screen for the
+    chosen day - status, check-in / check-out and overtime - saved in one go.
+    Days covered by approved leave are shown but not editable here.
+    """
+    raw_date = request.GET.get('date') or request.POST.get('date')
+    try:
+        day = datetime.strptime(raw_date, '%Y-%m-%d').date() if raw_date else date.today()
+    except ValueError:
+        day = date.today()
+    department_id = request.GET.get('department') or request.POST.get('department') or ''
+
+    employees = Employee.objects.filter(is_active=True).select_related('department', 'designation')
+    if department_id:
+        employees = employees.filter(department_id=department_id)
+    employees = list(employees.order_by('department__name', 'employee_id'))
+
+    existing = {a.employee_id: a for a in Attendance.objects.filter(date=day, employee__in=employees)}
+    on_leave = {}
+    for leave in Leave.objects.filter(status='approved', start_date__lte=day, end_date__gte=day,
+                                      employee__in=employees):
+        on_leave[leave.employee_id] = leave
+
     if request.method == 'POST':
-        form = AttendanceForm(request.POST)
-        if form.is_valid():
-            attendance = form.save(commit=False)
-            attendance.marked_by = request.user
-            attendance.save()
-            messages.success(request, 'Attendance marked successfully!')
-            return redirect('hr:attendance_view')
-    else:
-        form = AttendanceForm(initial={'date': date_filter})
-    
-    # Get employees without attendance for this date
-    employees_with_attendance = attendances.values_list('employee_id', flat=True)
-    employees_without = Employee.objects.filter(is_active=True).exclude(id__in=employees_with_attendance)
-    
+        def _time(value):
+            try:
+                return datetime.strptime(value, '%H:%M').time() if value else None
+            except ValueError:
+                return None
+
+        saved = 0
+        with transaction.atomic():
+            for employee in employees:
+                if employee.pk in on_leave:
+                    continue  # approved leave already decides this day
+                status = request.POST.get(f'status_{employee.pk}', '')
+                if status not in dict(Attendance.STATUS_CHOICES):
+                    continue  # left blank - not marked
+                record = existing.get(employee.pk) or Attendance(employee=employee, date=day)
+                record.status = status
+                record.check_in_time = _time(request.POST.get(f'in_{employee.pk}', ''))
+                record.check_out_time = _time(request.POST.get(f'out_{employee.pk}', ''))
+                if status in ('absent', 'holiday', 'leave'):
+                    record.check_in_time = record.check_out_time = None
+                raw_ot = request.POST.get(f'ot_{employee.pk}', '').strip()
+                try:
+                    record.overtime_hours = Decimal(raw_ot) if raw_ot else Decimal('0')
+                except InvalidOperation:
+                    record.overtime_hours = Decimal('0')
+                if not raw_ot and record.worked_hours_from_times:
+                    # Suggest overtime from the times: anything past a standard day.
+                    extra = record.worked_hours_from_times - STANDARD_WORK_HOURS
+                    record.overtime_hours = max(Decimal('0'), (extra * 2).quantize(Decimal('1')) / 2)
+                record.remarks = request.POST.get(f'remarks_{employee.pk}', '').strip()
+                record.marked_by = request.user
+                record.save()
+                saved += 1
+        messages.success(request, f'Attendance saved for {saved} employee(s) on {day:%d %b %Y}.')
+        url = f"{reverse('hr:attendance_view')}?date={day:%Y-%m-%d}"
+        if department_id:
+            url += f"&department={department_id}"
+        return redirect(url)
+
+    rows = []
+    counts = {'present': 0, 'late': 0, 'absent': 0, 'half_day': 0, 'leave': 0, 'holiday': 0, 'unmarked': 0}
+    for employee in employees:
+        record = existing.get(employee.pk)
+        leave = on_leave.get(employee.pk)
+        if leave:
+            counts['leave'] += 1
+        elif record:
+            counts[record.status] = counts.get(record.status, 0) + 1
+        else:
+            counts['unmarked'] += 1
+        rows.append({'employee': employee, 'record': record, 'leave': leave})
+
     context = {
         'active': 'hr',
-        'page_title': 'Attendance Management',
-        'attendances': attendances,
-        'employees_without': employees_without,
-        'form': form,
-        'current_date': date_filter,
+        'page_title': 'Daily Attendance',
+        'day': day,
+        'previous_day': day - timedelta(days=1),
+        'next_day': day + timedelta(days=1),
+        'is_future': day > date.today(),
+        'rows': rows,
+        'counts': counts,
+        'statuses': [s for s in Attendance.STATUS_CHOICES if s[0] != 'leave'],
+        'departments': Department.objects.all(),
+        'current_department': department_id,
     }
     return render(request, 'hr/attendance.html', context)
-
 @login_required
 @user_passes_test(is_hr_or_admin)
 def bulk_attendance(request):
-    """Bulk attendance marking"""
-    if request.method == 'POST':
-        form = BulkAttendanceForm(request.POST)
-        if form.is_valid():
-            date = form.cleaned_data['date']
-            employees = form.cleaned_data['employees']
-            status = form.cleaned_data['status']
-            
-            for employee in employees:
-                attendance, created = Attendance.objects.get_or_create(
-                    employee=employee,
-                    date=date,
-                    defaults={'status': status, 'marked_by': request.user}
-                )
-                if not created:
-                    attendance.status = status
-                    attendance.marked_by = request.user
-                    attendance.save()
-            
-            messages.success(request, f'Bulk attendance marked for {employees.count()} employees!')
-            return redirect('hr:attendance_view')
-    else:
-        form = BulkAttendanceForm()
-    
-    context = {
-        'active': 'hr',
-        'page_title': 'Bulk Attendance',
-        'form': form,
-    }
-    return render(request, 'hr/bulk_attendance.html', context)
-
+    """Bulk marking now lives on the daily register ("Mark all present")."""
+    return redirect('hr:attendance_view')
 @login_required
 @user_passes_test(is_hr_or_admin)
 def leave_requests(request):
-    """Leave request management"""
-    leaves = Leave.objects.select_related('employee').all().order_by('-created_at')
-    
-    # Filter by status
-    status = request.GET.get('status')
+    """Leave requests - pending first, approved / rejected from the list itself."""
+    leaves = Leave.objects.select_related('employee', 'employee__department', 'approved_by').order_by('-created_at')
+    status = request.GET.get('status', 'pending')
     if status:
         leaves = leaves.filter(status=status)
-    
+    leaves = list(leaves)
+    for leave in leaves:
+        if leave.status == 'pending':
+            leave.remaining = Leave.remaining_balance(leave.employee, leave.leave_type, leave.start_date.year,
+                                                      exclude_pk=leave.pk)
+            leave.enough_balance = leave.remaining is None or leave.total_days <= leave.remaining
+
     context = {
         'active': 'hr',
         'page_title': 'Leave Requests',
         'leaves': leaves,
         'current_status': status,
+        'pending_count': Leave.objects.filter(status='pending').count(),
+        'statuses': Leave.STATUS_CHOICES,
     }
     return render(request, 'hr/leave_requests.html', context)
 
@@ -458,7 +506,17 @@ def approve_leave(request, pk):
     leave = get_object_or_404(Leave, pk=pk)
     if request.method == 'POST':
         action = request.POST.get('action')
+        back = redirect(f"{reverse('hr:leave_requests')}?status={request.POST.get('return_status', 'pending')}")
+        if action == 'approve' and leave.status != 'pending':
+            messages.error(request, f"This leave is already {leave.get_status_display().lower()}.")
+            return back
         if action == 'approve':
+            remaining = Leave.remaining_balance(leave.employee, leave.leave_type, leave.start_date.year,
+                                                exclude_pk=leave.pk)
+            if remaining is not None and leave.total_days > remaining:
+                messages.error(request, f"Can't approve: {leave.employee.full_name} has only {remaining} day(s) of "
+                                        f"{leave.get_leave_type_display()} left this year.")
+                return back
             leave.status = 'approved'
             leave.approved_by = request.user
             leave.approved_date = date.today()
@@ -478,7 +536,7 @@ def approve_leave(request, pk):
                     }
                 )
                 d += timedelta(days=1)
-            messages.success(request, 'Leave approved successfully! Attendance has been updated for the leave period.')
+            messages.success(request, f'Leave approved for {leave.employee.full_name} - attendance updated for {leave.total_days} day(s).')
         elif action == 'reject':
             tag = f'leave#{leave.pk}'
             leave.status = 'rejected'
@@ -490,46 +548,137 @@ def approve_leave(request, pk):
                 employee=leave.employee, date__range=(leave.start_date, leave.end_date),
                 status='leave', remarks__icontains=f'({tag})'
             ).update(status='absent', remarks='Leave request rejected')
-            messages.warning(request, 'Leave rejected!')
-        return redirect('hr:leave_requests')
-    
+            messages.warning(request, f'Leave for {leave.employee.full_name} rejected.')
+        return back
+
     context = {
         'leave': leave,
         'balance': leave.employee.leave_balance(leave.start_date.year).get(leave.leave_type),
     }
     return render(request, 'hr/approve_leave.html', context)
-
 @login_required
 @user_passes_test(is_hr_or_admin)
 def payroll_list(request):
-    """Payroll list"""
-    payrolls = Payroll.objects.select_related('employee').all().order_by('-year', '-month')
-    
-    # Filter by month/year
-    month = request.GET.get('month')
-    year = request.GET.get('year')
+    """
+    Payroll, one month at a time: who's in it, the totals, and the next
+    step - Approve the month, then Mark Paid (which records the salary total
+    in Accounts and takes it out of the Cash Book).
+    """
+    latest = Payroll.objects.order_by('-year', '-month').values('year', 'month').first()
+    try:
+        month = int(request.GET.get('month') or (latest['month'] if latest else date.today().month))
+        year = int(request.GET.get('year') or (latest['year'] if latest else date.today().year))
+    except (TypeError, ValueError):
+        month, year = date.today().month, date.today().year
 
-    current_year = date.today().year
+    payrolls = Payroll.objects.filter(month=month, year=year).select_related(
+        'employee', 'employee__department', 'salary_cost').order_by('employee__employee_id')
+    active = [p for p in payrolls if p.status != 'cancelled']
+    statuses = {p.status for p in active}
+    periods = (Payroll.objects.values_list('year', 'month').distinct().order_by('-year', '-month'))
 
-    oldest_year = Payroll.objects.order_by('year').values_list('year', flat=True).first()
-
-    if oldest_year:
-        years = range(current_year, oldest_year - 1, -1)
-    else:
-        years = [current_year]
-
-    if month and year:
-        payrolls = payrolls.filter(month=month, year=year)
-    
     context = {
         'active': 'hr',
-        'page_title': 'Payroll Management',
+        'page_title': 'Payroll',
         'payrolls': payrolls,
-        'months': range(1, 13),
-        'current_year': date.today().year,
-        'years': years,
+        'month': month,
+        'year': year,
+        'period_label': date(year, month, 1).strftime('%B %Y'),
+        'periods': [(y, m, date(y, m, 1).strftime('%B %Y')) for y, m in periods],
+        'total_net': sum((p.net_payable for p in active), Decimal('0')),
+        'total_earnings': sum((p.total_earnings for p in active), Decimal('0')),
+        'total_deductions': sum((p.total_deductions for p in active), Decimal('0')),
+        'count': len(active),
+        'can_approve': 'processed' in statuses,
+        'can_pay': 'approved' in statuses,
+        'all_paid': bool(active) and statuses == {'paid'},
+        'salary_cost': next((p.salary_cost for p in active if p.salary_cost_id), None),
+        'today': date.today(),
     }
     return render(request, 'hr/payroll_list.html', context)
+
+
+def _month_from_post(request):
+    try:
+        return int(request.POST['month']), int(request.POST['year'])
+    except (KeyError, ValueError):
+        raise Http404
+
+
+@login_required
+@user_passes_test(lambda u: u.is_superuser)
+@require_POST
+def approve_payroll_month(request):
+    """Approve every processed payroll of the month - after this it can't be regenerated."""
+    month, year = _month_from_post(request)
+    updated = Payroll.objects.filter(month=month, year=year, status='processed').update(
+        status='approved', approved_by=request.user, approved_at=timezone.now())
+    messages.success(request, f'Approved payroll for {updated} employee(s) for {date(year, month, 1):%B %Y}.')
+    return redirect(f"{reverse('hr:payroll_list')}?month={month}&year={year}")
+
+
+@login_required
+@user_passes_test(lambda u: u.is_superuser)
+@require_POST
+def pay_payroll_month(request):
+    """
+    Mark the month's approved payroll as paid. The net total is recorded in
+    Accounts as one overall Cost ("Salaries & Wages"), which takes the money
+    out of the Cash Book.
+    """
+    from apps.accounts import services as accounts_services
+    from apps.accounts.models import Cost
+
+    month, year = _month_from_post(request)
+    paid_by = request.POST.get('paid_by') if request.POST.get('paid_by') in ('cash', 'bank') else 'bank'
+    try:
+        payment_date = datetime.strptime(request.POST.get('payment_date', ''), '%Y-%m-%d').date()
+    except ValueError:
+        payment_date = date.today()
+    bank_name = request.POST.get('bank_name', '').strip() if paid_by == 'bank' else ''
+    reference = request.POST.get('reference', '').strip()
+    label = date(year, month, 1).strftime('%B %Y')
+    url = f"{reverse('hr:payroll_list')}?month={month}&year={year}"
+
+    with transaction.atomic():
+        payrolls = list(Payroll.objects.select_for_update().filter(month=month, year=year, status='approved'))
+        if not payrolls:
+            messages.error(request, f'No approved payroll to pay for {label} - approve it first.')
+            return redirect(url)
+        total = sum((p.net_payable for p in payrolls), Decimal('0'))
+        cost = accounts_services.record_cost(Cost(
+            cost_type='salaries', cost_date=payment_date, amount=total,
+            description=f"Salaries & wages - {label} ({len(payrolls)} employees)",
+            paid_by=paid_by, bank_name=bank_name, reference=reference,
+        ), user=request.user)
+        Payroll.objects.filter(pk__in=[p.pk for p in payrolls]).update(
+            status='paid', payment_date=payment_date, salary_cost=cost,
+            payment_method=paid_by, bank_transaction_id=reference)
+    messages.success(request, f'{label} payroll paid: {len(payrolls)} employee(s), BDT {total:,.2f} recorded in '
+                              f'Accounts (Salaries) and taken out of the Cash Book.')
+    return redirect(url)
+
+
+@login_required
+@user_passes_test(is_hr_or_admin)
+def payslips(request):
+    """Printable payslips for a month - everyone, or one employee (?employee=<pk>)."""
+    try:
+        month, year = int(request.GET['month']), int(request.GET['year'])
+    except (KeyError, ValueError):
+        raise Http404
+    payrolls = Payroll.objects.filter(month=month, year=year).exclude(status='cancelled').select_related(
+        'employee', 'employee__department', 'employee__designation').order_by('employee__employee_id')
+    if request.GET.get('employee'):
+        payrolls = payrolls.filter(employee_id=request.GET['employee'])
+    if not payrolls:
+        raise Http404
+    return render(request, 'hr/payslips.html', {
+        'payrolls': payrolls,
+        'period_label': date(year, month, 1).strftime('%B %Y'),
+        'month': month,
+        'year': year,
+    })
 
 @login_required
 @user_passes_test(is_hr_or_admin)
@@ -572,8 +721,14 @@ def generate_payroll(request):
                 return default
 
         saved_count = 0
+        locked_ids = set(Payroll.objects.filter(month=month, year=year, status__in=['approved', 'paid'])
+                         .values_list('employee_id', flat=True))
+        skipped_locked = 0
         for emp_id in employee_ids:
             employee = get_object_or_404(Employee, pk=emp_id)
+            if employee.pk in locked_ids:
+                skipped_locked += 1
+                continue
 
             default_salary = (
                 employee.basic_salary + employee.house_rent +
@@ -627,8 +782,12 @@ def generate_payroll(request):
             payroll.save()
             saved_count += 1
 
-        messages.success(request, f'Payroll generated for {saved_count} employee(s) for {month}/{year}!')
-        return redirect('hr:payroll_list')
+        label = date(year, month, 1).strftime('%B %Y')
+        messages.success(request, f'Payroll generated for {saved_count} employee(s) for {label}.')
+        if skipped_locked:
+            messages.warning(request, f'{skipped_locked} employee(s) already have approved or paid payroll for '
+                                      f'{label} - left unchanged.')
+        return redirect(f"{reverse('hr:payroll_list')}?month={month}&year={year}")
 
     elif request.method == 'POST':
         # Step 1: month/year chosen - show the editable preview
@@ -661,8 +820,10 @@ def generate_payroll(request):
                 'bonus': Decimal('0'),
             })
 
-        # Warn if payroll already exists for this month/year (will be overwritten)
-        existing_count = Payroll.objects.filter(month=month, year=year).count()
+        # Warn if payroll already exists for this month/year (draft/processed will be overwritten)
+        existing_count = Payroll.objects.filter(month=month, year=year).exclude(
+            status__in=['approved', 'paid']).count()
+        locked_count = Payroll.objects.filter(month=month, year=year, status__in=['approved', 'paid']).count()
 
         context = {
             'active': 'hr',
@@ -671,6 +832,7 @@ def generate_payroll(request):
             'year': year,
             'employee_rows': employee_rows,
             'existing_count': existing_count,
+            'locked_count': locked_count,
         }
         return render(request, 'hr/generate_payroll_preview.html', context)
 
@@ -905,23 +1067,27 @@ def upload_payroll_excel(request):
 def production_tracking(request):
     """Production output tracking"""
     productions = ProductionOutput.objects.select_related('employee').all().order_by('-date')
-    
+
     # Date filter
     from_date = request.GET.get('from_date')
     to_date = request.GET.get('to_date')
     if from_date and to_date:
         productions = productions.filter(date__gte=from_date, date__lte=to_date)
-    
+
     # Style filter
     style = request.GET.get('style')
     if style:
         productions = productions.filter(style_number=style)
-    
+
     # Summary statistics
-    total_quantity = productions.aggregate(total=Sum('quantity_produced'))['total'] or 0
-    total_defective = productions.aggregate(total=Sum('defective_quantity'))['total'] or 0
-    avg_quality = productions.aggregate(avg=Avg('quality_rate'))['avg'] or 0
-    
+    totals = productions.aggregate(
+        produced=Sum('quantity_produced'), defective=Sum('defective_quantity'), rejected=Sum('rejected_quantity'))
+    total_quantity = totals['produced'] or 0
+    total_defective = totals['defective'] or 0
+    # quality_rate is calculated per row, so work the overall rate out from the totals.
+    good = total_quantity - total_defective - (totals['rejected'] or 0)
+    avg_quality = (good / total_quantity * 100) if total_quantity else 0
+
     context = {
         'active': 'hr',
         'page_title': 'Production Tracking',
@@ -940,15 +1106,15 @@ def export_attendance_csv(request):
     date_filter = request.GET.get('date', date.today())
     if isinstance(date_filter, str):
         date_filter = datetime.strptime(date_filter, '%Y-%m-%d').date()
-    
+
     attendances = Attendance.objects.filter(date=date_filter).select_related('employee')
-    
+
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = f'attachment; filename="attendance_{date_filter}.csv"'
-    
+
     writer = csv.writer(response)
     writer.writerow(['Employee ID', 'Name', 'Department', 'Check In', 'Check Out', 'Status', 'Working Hours', 'Overtime'])
-    
+
     for attendance in attendances:
         writer.writerow([
             attendance.employee.employee_id,
@@ -960,7 +1126,7 @@ def export_attendance_csv(request):
             attendance.working_hours,
             attendance.overtime_hours,
         ])
-    
+
     return response
 
 @login_required
@@ -968,7 +1134,7 @@ def export_attendance_csv(request):
 def department_list(request):
     """Department management"""
     departments = Department.objects.prefetch_related('designations', 'employees').all()
-    
+
     context = {
         'active': 'hr',
         'page_title': 'Departments',
@@ -976,24 +1142,67 @@ def department_list(request):
     }
     return render(request, 'hr/department_list.html', context)
 
+def _department_from_post(request, department=None):
+    name = request.POST.get('name', '').strip()
+    code = request.POST.get('code', '').strip().upper()
+    if not name or not code:
+        return None, 'Name and code are required.'
+    clash = Department.objects.filter(code=code)
+    if department:
+        clash = clash.exclude(pk=department.pk)
+    if clash.exists():
+        return None, f'Another department already uses code "{code}".'
+    department = department or Department()
+    department.name, department.code = name, code
+    department.hod = request.POST.get('hod', '').strip()
+    department.description = request.POST.get('description', '').strip()
+    department.save()
+    return department, None
+
+
+@login_required
+@user_passes_test(is_hr_or_admin)
+def edit_department(request, pk):
+    department = get_object_or_404(Department, pk=pk)
+    if request.method == 'POST':
+        saved, error = _department_from_post(request, department)
+        if error:
+            messages.error(request, error)
+        else:
+            messages.success(request, f'Department "{saved.name}" updated.')
+            return redirect('hr:department_list')
+    return render(request, 'hr/department_form.html', {
+        'active': 'hr', 'page_title': 'Edit Department', 'department': department,
+    })
+
+
+@login_required
+@user_passes_test(is_hr_or_admin)
+@require_POST
+def delete_department(request, pk):
+    department = get_object_or_404(Department, pk=pk)
+    if department.employees.exists():
+        messages.error(request, f'"{department.name}" still has {department.employees.count()} employee(s) - '
+                                'move them to another department first.')
+    else:
+        name = department.name
+        department.delete()
+        messages.success(request, f'Department "{name}" deleted.')
+    return redirect('hr:department_list')
+
+
 @login_required
 @user_passes_test(is_hr_or_admin)
 def add_department(request):
     """Add new department"""
     if request.method == 'POST':
-        name = request.POST.get('name')
-        code = request.POST.get('code')
-        description = request.POST.get('description')
-        
-        department = Department.objects.create(
-            name=name,
-            code=code,
-            description=description,
-            hod=request.POST.get('hod')
-        )
-        messages.success(request, f'Department {name} added successfully!')
-        return redirect('hr:department_list')
-    
+        department, error = _department_from_post(request)
+        if error:
+            messages.error(request, error)
+        else:
+            messages.success(request, f'Department "{department.name}" added.')
+            return redirect('hr:department_list')
+
     context = {
         'active': 'hr',
         'page_title': 'Add Department',
@@ -1006,12 +1215,12 @@ def add_department(request):
 def designation_list(request):
     """Designation management"""
     designations = Designation.objects.select_related('department').all().order_by('department__name', 'name')
-    
+
     # Filter by department
     department_id = request.GET.get('department')
     if department_id:
         designations = designations.filter(department_id=department_id)
-    
+
     context = {
         'active': 'hr',
         'page_title': 'Designations',
@@ -1031,22 +1240,22 @@ def add_designation(request):
         grade = request.POST.get('grade')
         basic_salary_min = request.POST.get('basic_salary_min') or 0
         basic_salary_max = request.POST.get('basic_salary_max') or 0
-        
+
         # Validation
         if not name or not department_id:
             messages.error(request, 'Name and Department are required!')
             return redirect('hr:add_designation')
-        
+
         # Check if designation already exists in the same department
         if Designation.objects.filter(name=name, department_id=department_id).exists():
             messages.error(request, f'Designation "{name}" already exists in this department!')
             return redirect('hr:add_designation')
-        
+
         # Validate salary range
         if float(basic_salary_min) > float(basic_salary_max):
             messages.error(request, 'Minimum salary cannot be greater than maximum salary!')
             return redirect('hr:add_designation')
-        
+
         designation = Designation.objects.create(
             name=name,
             department_id=department_id,
@@ -1056,7 +1265,7 @@ def add_designation(request):
         )
         messages.success(request, f'Designation "{name}" added successfully!')
         return redirect('hr:designation_list')
-    
+
     context = {
         'active': 'hr',
         'page_title': 'Add Designation',
@@ -1070,39 +1279,39 @@ def add_designation(request):
 def edit_designation(request, pk):
     """Edit designation"""
     designation = get_object_or_404(Designation, pk=pk)
-    
+
     if request.method == 'POST':
         name = request.POST.get('name')
         department_id = request.POST.get('department')
         grade = request.POST.get('grade')
         basic_salary_min = request.POST.get('basic_salary_min') or 0
         basic_salary_max = request.POST.get('basic_salary_max') or 0
-        
+
         # Validation
         if not name or not department_id:
             messages.error(request, 'Name and Department are required!')
             return redirect('hr:edit_designation', pk=pk)
-        
+
         # Check if designation already exists in the same department (excluding current)
         if Designation.objects.filter(name=name, department_id=department_id).exclude(pk=pk).exists():
             messages.error(request, f'Designation "{name}" already exists in this department!')
             return redirect('hr:edit_designation', pk=pk)
-        
+
         # Validate salary range
         if float(basic_salary_min) > float(basic_salary_max):
             messages.error(request, 'Minimum salary cannot be greater than maximum salary!')
             return redirect('hr:edit_designation', pk=pk)
-        
+
         designation.name = name
         designation.department_id = department_id
         designation.grade = grade
         designation.basic_salary_min = basic_salary_min
         designation.basic_salary_max = basic_salary_max
         designation.save()
-        
+
         messages.success(request, f'Designation "{name}" updated successfully!')
         return redirect('hr:designation_list')
-    
+
     context = {
         'active': 'hr',
         'page_title': 'Edit Designation',
@@ -1117,13 +1326,13 @@ def edit_designation(request, pk):
 def delete_designation(request, pk):
     """Delete designation"""
     designation = get_object_or_404(Designation, pk=pk)
-    
+
     if request.method == 'POST':
         designation_name = designation.name
         designation.delete()
         messages.success(request, f'Designation "{designation_name}" deleted successfully!')
         return redirect('hr:designation_list')
-    
+
     context = {
         'active': 'hr',
         'page_title': 'Delete Designation',
@@ -1136,7 +1345,7 @@ def delete_designation(request, pk):
 def designation_detail(request, pk):
     """View designation details"""
     designation = get_object_or_404(Designation.objects.select_related('department'), pk=pk)
-    
+
     context = {
         'active': 'hr',
         'page_title': 'Designation Details',

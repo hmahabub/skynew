@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if project %}Edit{% else %}Add{% endif %} Order - SkyTex ERP{% endblock %}
+{% block title %}{% if project %}Edit{% else %}Add{% endif %} Order - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if project %}Edit Order {{ project.project_number }}{% else %}Add New Order{% endif %}{% endblock %}
 

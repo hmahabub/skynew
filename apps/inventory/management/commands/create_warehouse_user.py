@@ -22,6 +22,9 @@ WAREHOUSE_GROUP = 'Inventory'
 
 class Command(BaseCommand):
     help = "Create a user who can only use Warehouse Management."
+    # Subclasses (e.g. create_commercial_user) change these two.
+    group_name = WAREHOUSE_GROUP
+    area = "Warehouse Management"
 
     def add_arguments(self, parser):
         parser.add_argument('username')
@@ -42,17 +45,17 @@ class Command(BaseCommand):
         created = user.pk is None
         user.first_name = first_name or user.first_name
         user.last_name = last_name or user.last_name
-        # Warehouse-only: no Django admin, no superuser powers.
+        # Role-only: no Django admin, no superuser powers.
         user.is_staff = False
         user.is_superuser = False
         user.is_active = True
         user.set_password(password)
         user.save()
 
-        group, _ = Group.objects.get_or_create(name=WAREHOUSE_GROUP)
+        group, _ = Group.objects.get_or_create(name=self.group_name)
         user.groups.set([group])
 
         verb = "Created" if created else "Updated"
         self.stdout.write(self.style.SUCCESS(
-            f'{verb} warehouse user "{username}". They can log in and use Warehouse Management only.'
+            f'{verb} user "{username}" ({self.group_name} group). They can log in and use {self.area} only.'
         ))

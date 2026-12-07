@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if supplier %}Edit{% else %}Add{% endif %} Supplier - SkyTex ERP{% endblock %}
+{% block title %}{% if supplier %}Edit{% else %}Add{% endif %} Supplier - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if supplier %}Edit{% else %}Add{% endif %} Supplier{% endblock %}
 

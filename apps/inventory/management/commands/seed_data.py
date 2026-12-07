@@ -67,6 +67,7 @@ class Command(BaseCommand):
             self.seed_cost_sheets()
             self.seed_letters_of_credit()
             self.seed_costs()
+            self.seed_proforma_invoices()
 
             self.seed_departments()
             self.seed_designations()
@@ -350,6 +351,40 @@ class Command(BaseCommand):
                 # Completed LC: the rest of its loan is adjusted from the realised amount.
                 accounts_services.complete_lc(lc, lc.lc_outstanding, Decimal('122.00'), completion_date=rand_date(1, 4),
                                               reference=f"REAL-{lc.lc_number}", user=self.user)
+
+    def seed_proforma_invoices(self):
+        """Buyer PIs (covered by the demo LCs, plus one still open) and supplier PIs, one partly paid."""
+        from apps.commercial.models import ProformaInvoice, ProformaInvoiceItem
+        if ProformaInvoice.objects.exists():
+            return
+        lcs = {lc.project_id: lc for lc in LetterOfCredit.objects.all()}
+        for project in self.projects[:4]:
+            lc = lcs.get(project.pk)
+            pi = ProformaInvoice.objects.create(
+                kind='buyer', buyer=project.buyer, order=project, reference_no=project.buyer_ref,
+                pi_date=project.order_date, currency='USD', payment_terms='Irrevocable LC at sight',
+                delivery_date=project.delivery_date, lc=lc, status='accepted' if lc else 'open',
+                created_by=self.user,
+            )
+            ProformaInvoiceItem.objects.create(
+                pi=pi, description=project.description or 'Garments', quantity=project.order_quantity,
+                unit='pcs', unit_price=project.unit_price,
+            )
+        for i, supplier in enumerate(self.suppliers[:2], start=1):
+            project = self.projects[i]
+            pi = ProformaInvoice.objects.create(
+                kind='supplier', supplier=supplier, order=project, reference_no=f"{supplier.supplier_code}-PI-{100 + i}",
+                pi_date=rand_date(20, 40), currency='BDT', payment_terms='50% advance, balance on delivery',
+                created_by=self.user,
+            )
+            ProformaInvoiceItem.objects.create(pi=pi, description='Fabric - cotton twill', quantity=Decimal('2000'),
+                                               unit='yds', unit_price=Decimal('185'))
+            if i == 1:
+                accounts_services.record_cost(Cost(
+                    project=project, supplier=supplier, supplier_pi=pi, cost_type='fabric', cost_date=rand_date(1, 10),
+                    description=f"Advance against PI {pi.reference_no}", amount=Decimal('185000'),
+                    paid_by='bank', bank_name='Prime Bank Ltd',
+                ), user=self.user)
 
     def seed_costs(self):
         if Cost.objects.exists():

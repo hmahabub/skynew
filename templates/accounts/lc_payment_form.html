@@ -2,7 +2,7 @@
 {% load static %}
 {% load money %}
 
-{% block title %}Add LC Payment - SkyTex ERP{% endblock %}
+{% block title %}Add LC Payment - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}Add Payment - {{ lc.lc_number }}{% endblock %}
 
@@ -40,7 +40,7 @@
                         <button type="submit" class="btn btn-gradient">
                             <i class="fas fa-save"></i> Record Payment
                         </button>
-                        <a href="{% url 'accounts:lc_detail' lc.pk %}" class="btn btn-secondary">
+                        <a href="{% url 'commercial:lc_detail' lc.pk %}" class="btn btn-secondary">
                             <i class="fas fa-times"></i> Cancel
                         </a>
                     </div>

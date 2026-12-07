@@ -1575,7 +1575,17 @@ def stock_report_export_pdf(request):
     doc = SimpleDocTemplate(response, pagesize=landscape(A4),
                              leftMargin=1.5 * cm, rightMargin=1.5 * cm, topMargin=1.5 * cm, bottomMargin=1.5 * cm)
     styles = getSampleStyleSheet()
-    elements = [Paragraph('Stock Report', styles['Title']), Spacer(1, 0.5 * cm)]
+    from xml.sax.saxutils import escape
+    from apps.dashboard.models import CompanyProfile
+    company = CompanyProfile.load()
+    centered = styles['Normal'].clone('centered', alignment=1, fontSize=8, leading=10)
+    elements = [Paragraph(escape(company.company_name), styles['Title'])]
+    for line in ([company.tagline] if company.tagline else []) + company.factory_address_lines:
+        elements.append(Paragraph(escape(line), centered))
+    if company.contact_line:
+        elements.append(Paragraph(escape(company.contact_line), centered))
+    elements += [Spacer(1, 0.3 * cm), Paragraph(f'Stock Report - {date.today():%d %b %Y}', styles['Heading1']),
+                 Spacer(1, 0.3 * cm)]
 
     table_style = TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4472C4')),

@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}Take Loan Against LC - SkyTex ERP{% endblock %}
+{% block title %}Take Loan Against LC - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}Take Loan - {{ lc.lc_number }}{% endblock %}
 
@@ -76,7 +76,7 @@
                         <button type="submit" class="btn btn-gradient">
                             <i class="fas fa-save"></i> Record Loan
                         </button>
-                        <a href="{% url 'accounts:lc_detail' lc.pk %}" class="btn btn-secondary">
+                        <a href="{% url 'commercial:lc_detail' lc.pk %}" class="btn btn-secondary">
                             <i class="fas fa-times"></i> Cancel
                         </a>
                     </div>

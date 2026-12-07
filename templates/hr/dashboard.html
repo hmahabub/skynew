@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}HR Dashboard - SkyTex ERP{% endblock %}
+{% block title %}HR Dashboard - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
@@ -188,8 +188,8 @@
             datasets: [{
                 label: 'New Hires',
                 data: {{ monthly_hiring|safe }},
-                borderColor: '#667eea',
-                backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                borderColor: '#0f766e',
+                backgroundColor: 'rgba(15, 118, 110, 0.1)',
                 tension: 0.4,
                 fill: true
             }]
@@ -211,7 +211,7 @@
             datasets: [{
                 label: 'Attendance Rate (%)',
                 data: {{ attendance_rate|safe }},
-                backgroundColor: '#764ba2',
+                backgroundColor: '#0e7490',
                 borderRadius: 10
             }]
         },

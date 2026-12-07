@@ -69,6 +69,8 @@ def record_cost(cost, user=None):
         scope = f"Order {cost.project.project_number}" if cost.project_id else "Overall"
         detail = f" - {cost.description}" if cost.description else ""
         paid_to = f" (paid to {cost.supplier.supplier_name})" if cost.supplier_id else ""
+        if cost.supplier_pi_id:
+            paid_to += f" against PI {cost.supplier_pi.pi_number}"
         post_cashbook(
             'out', cost.amount,
             f"{scope}: {cost.get_cost_type_display()}{detail}{paid_to}",
@@ -86,6 +88,7 @@ def approve_voucher(voucher, approver):
         cost = record_cost(Cost(
             project=voucher.project,
             supplier=voucher.supplier,
+            supplier_pi=voucher.supplier_pi,
             cost_type=voucher.cost_type,
             cost_date=voucher.voucher_date,
             description=voucher.description,

@@ -2,7 +2,7 @@
 {% load static %}
 {% load money %}
 
-{% block title %}{{ project.project_number }} - SkyTex ERP{% endblock %}
+{% block title %}{{ project.project_number }} - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}Order - {{ project.project_number }}{% endblock %}
 
@@ -62,6 +62,36 @@
         </div>
     </div>
 
+    <div class="stat-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0">Proforma Invoices</h6>
+            <div>
+                <a href="{% url 'commercial:add_pi' 'buyer' %}?order={{ project.pk }}" class="btn btn-sm btn-link">New Buyer PI</a>
+                <a href="{% url 'commercial:add_pi' 'supplier' %}?order={{ project.pk }}" class="btn btn-sm btn-link">New Supplier PI</a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>PI No.</th><th>Type</th><th>Party</th><th>Date</th><th class="text-end">Value</th><th>LC / Paid</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for pi in project.proforma_invoices.all %}
+                    <tr>
+                        <td><a href="{% url 'commercial:pi_detail' pi.pk %}">{{ pi.pi_number }}</a></td>
+                        <td>{{ pi.get_kind_display }}</td>
+                        <td>{{ pi.party_name }}</td>
+                        <td>{{ pi.pi_date }}</td>
+                        <td class="text-end">{% if pi.currency == 'USD' %}{{ pi.total|usd }}{% else %}{{ pi.total|bdt }}{% endif %}</td>
+                        <td>{% if pi.kind == 'buyer' %}{{ pi.lc.lc_number|default:"-" }}{% else %}{{ pi.paid_bdt|bdt }}{% endif %}</td>
+                        <td>{{ pi.get_status_display }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="text-center text-muted">No proforma invoices for this order.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <div class="row">
         <div class="col-md-6">
             <div class="stat-card">
@@ -80,7 +110,7 @@
             <div class="stat-card">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h6 class="mb-0">Letters of Credit</h6>
-                    <a href="{% url 'accounts:add_lc' %}" class="btn btn-sm btn-link">Add LC</a>
+                    <a href="{% url 'commercial:add_lc' %}" class="btn btn-sm btn-link">Add LC</a>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-sm">
@@ -88,7 +118,7 @@
                         <tbody>
                             {% for lc in letters_of_credit %}
                             <tr>
-                                <td><a href="{% url 'accounts:lc_detail' lc.pk %}">{{ lc.lc_number }}</a></td>
+                                <td><a href="{% url 'commercial:lc_detail' lc.pk %}">{{ lc.lc_number }}</a></td>
                                 <td>{{ lc.lc_amount|usd }}</td>
                                 <td><span class="badge bg-secondary">{{ lc.get_status_display }}</span></td>
                             </tr>

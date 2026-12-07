@@ -1,0 +1,163 @@
+{% extends 'base/base.html' %}
+{% load static %}
+{% load money %}
+
+{% block title %}{{ pi.pi_number }} - {{ COMPANY.erp_name }}{% endblock %}
+
+{% block page_title %}{{ pi.get_kind_display }} {{ pi.pi_number }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="page-header">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h5 class="mb-1">{{ pi.pi_number }}
+                    <span class="badge bg-{% if pi.status == 'accepted' %}success{% elif pi.status == 'cancelled' %}danger{% else %}warning text-dark{% endif %} align-middle">{{ pi.get_status_display }}</span>
+                </h5>
+                <p class="text-muted small mb-0">{{ pi.get_kind_display }} &middot; {{ pi.party_name }}{% if pi.reference_no %} &middot; their ref. {{ pi.reference_no }}{% endif %}</p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                {% if pi.kind == 'buyer' %}
+                <a href="{% url 'commercial:print_pi' pi.pk %}" class="btn btn-outline-primary" target="_blank" rel="noopener"><i class="fas fa-print"></i> Print PI</a>
+                {% endif %}
+                {% if pi.status != 'cancelled' %}
+                <a href="{% url 'commercial:edit_pi' pi.pk %}" class="btn btn-outline-primary"><i class="fas fa-edit"></i> Edit</a>
+                {% endif %}
+                <a href="{% url 'commercial:pi_list' %}?kind={{ pi.kind }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="stat-card">
+                <div class="row small">
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>{% if pi.kind == 'buyer' %}Buyer{% else %}Supplier{% endif %}:</strong> {{ pi.party_name }}</p>
+                        <p class="mb-1"><strong>PI Date:</strong> {{ pi.pi_date }}</p>
+                        <p class="mb-1"><strong>Valid Until:</strong> {{ pi.valid_until|default:"-" }}</p>
+                        <p class="mb-1"><strong>Delivery:</strong> {{ pi.delivery_date|default:"-" }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>Order:</strong>
+                            {% if pi.order %}{% if user.is_superuser %}<a href="{% url 'accounts:project_detail' pi.order.pk %}">{{ pi.order }}</a>{% else %}{{ pi.order }}{% endif %}{% else %}-{% endif %}
+                        </p>
+                        <p class="mb-1"><strong>Payment Terms:</strong> {{ pi.payment_terms|default:"-" }}</p>
+                        <p class="mb-1"><strong>Currency:</strong> {{ pi.currency }}</p>
+                        <p class="mb-1"><strong>Created by:</strong> {{ pi.created_by.username|default:"-" }}</p>
+                    </div>
+                </div>
+                {% if pi.remarks %}<hr><p class="small text-muted mb-0">{{ pi.remarks }}</p>{% endif %}
+            </div>
+
+            <div class="stat-card">
+                <h6 class="border-bottom pb-2">Items</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>#</th><th>Description</th><th class="text-end">Quantity</th><th>Unit</th><th class="text-end">Unit Price</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                            {% for item in items %}
+                            <tr>
+                                <td>{{ forloop.counter }}</td>
+                                <td>{{ item.description }}</td>
+                                <td class="text-end">{{ item.quantity|floatformat:"-2" }}</td>
+                                <td>{{ item.unit }}</td>
+                                <td class="text-end">{{ item.unit_price|floatformat:"-4" }}</td>
+                                <td class="text-end">{{ item.amount|floatformat:2 }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr><td colspan="5" class="text-end"><strong>Total ({{ pi.currency }})</strong></td>
+                                <td class="text-end"><strong>{% if pi.currency == 'USD' %}{{ pi.total|usd }}{% else %}{{ pi.total|bdt }}{% endif %}</strong></td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            {% if pi.kind == 'supplier' %}
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
+                    <h6 class="mb-0">Paid Against this PI <span class="text-muted small">(Costs, BDT)</span></h6>
+                    {% if pi.status != 'cancelled' %}
+                    <div class="d-flex gap-2">
+                        {% if user.is_superuser %}
+                        <a href="{% if pi.order %}{% url 'accounts:add_cost' %}{% else %}{% url 'accounts:add_overall_cost' %}{% endif %}?pi={{ pi.pk }}" class="btn btn-sm btn-gradient">
+                            <i class="fas fa-receipt"></i> Record Cost
+                        </a>
+                        {% endif %}
+                        <a href="{% url 'accounts:add_voucher' %}" class="btn btn-sm btn-outline-primary" title="Ask an admin to approve a payment">
+                            <i class="fas fa-file-signature"></i> Raise Voucher
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Paid By</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                            {% for cost in costs %}
+                            <tr>
+                                <td>{{ cost.cost_date }}</td>
+                                <td>{{ cost.get_cost_type_display }}</td>
+                                <td>{{ cost.description|default:"-" }}</td>
+                                <td>{{ cost.get_paid_by_display }}</td>
+                                <td class="text-end">{{ cost.amount|bdt }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="5" class="text-center text-muted">Nothing paid against this PI yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot><tr><td colspan="4" class="text-end"><strong>Total paid</strong></td><td class="text-end"><strong>{{ pi.paid_bdt|bdt }}</strong></td></tr></tfoot>
+                    </table>
+                </div>
+                {% if vouchers %}
+                <p class="small text-muted mt-2 mb-0">
+                    <i class="fas fa-hourglass-half"></i>
+                    {{ vouchers|length }} voucher{{ vouchers|length|pluralize }} against this PI waiting for approval.
+                </p>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="col-lg-4">
+            <div class="stat-card">
+                <h6>Summary</h6>
+                <div class="mb-2"><small class="text-muted">PI Value</small><h5>{% if pi.currency == 'USD' %}{{ pi.total|usd }}{% else %}{{ pi.total|bdt }}{% endif %}</h5></div>
+                <div class="mb-2"><small class="text-muted">Total Quantity</small><h5>{{ pi.total_quantity|floatformat:"-2" }}</h5></div>
+                {% if pi.kind == 'buyer' %}
+                <div class="mb-0"><small class="text-muted">Covered by LC</small>
+                    <h5>{% if pi.lc %}<a href="{% url 'commercial:lc_detail' pi.lc.pk %}">{{ pi.lc.lc_number }}</a>{% else %}<span class="text-muted">Not yet</span>{% endif %}</h5>
+                </div>
+                {% else %}
+                <div class="mb-0"><small class="text-muted">Paid so far</small><h5>{{ pi.paid_bdt|bdt }}</h5></div>
+                {% endif %}
+            </div>
+
+            <div class="stat-card">
+                <h6>Status</h6>
+                {% if pi.lc %}
+                    <p class="small text-muted mb-0">Accepted - covered by LC {{ pi.lc.lc_number }}. To change it, edit the LC.</p>
+                {% else %}
+                <form method="post" action="{% url 'commercial:set_pi_status' pi.pk %}" class="d-flex gap-2 flex-wrap">
+                    {% csrf_token %}
+                    {% if pi.status != 'accepted' and pi.status != 'cancelled' %}
+                    <button type="submit" name="status" value="accepted" class="btn btn-sm btn-success"><i class="fas fa-check"></i> Mark Accepted</button>
+                    {% endif %}
+                    {% if pi.status != 'cancelled' %}
+                    <button type="submit" name="status" value="cancelled" class="btn btn-sm btn-outline-danger" onclick="return confirm('Cancel {{ pi.pi_number }}?');"><i class="fas fa-ban"></i> Cancel PI</button>
+                    {% endif %}
+                    {% if pi.status != 'open' %}
+                    <button type="submit" name="status" value="open" class="btn btn-sm btn-outline-secondary"><i class="fas fa-undo"></i> Reopen</button>
+                    {% endif %}
+                </form>
+                {% if pi.kind == 'buyer' and pi.status == 'open' %}
+                <p class="small text-muted mt-2 mb-0">When the buyer's LC arrives, pick this PI on the LC - it's marked Accepted automatically.</p>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -534,64 +534,24 @@ def add_payment(request):
 # ------------------------------------------------------------ letters of credit
 
 @is_superuser
-def lc_list(request):
-    """List all letters of credit"""
-    lcs = LetterOfCredit.objects.select_related('project').all()
-
-    status = request.GET.get('status')
-    if status:
-        lcs = lcs.filter(status=status)
-
+def lc_loans(request):
+    """Every loan taken against an LC, with what's still owed - the money side of LCs."""
+    loans = LCLoan.objects.select_related('lc', 'lc__project', 'lc__project__buyer').prefetch_related('repayments')
+    show = request.GET.get('show', 'open')
+    loan_list = list(loans)
+    if show == 'open':
+        loan_list = [loan for loan in loan_list if not loan.is_settled]
+    elif show == 'settled':
+        loan_list = [loan for loan in loan_list if loan.is_settled]
     context = {
         'active': 'accounts',
-        'page_title': 'Letters of Credit',
-        'lcs': lcs,
-        'statuses': LetterOfCredit.STATUS_CHOICES,
-        'current_status': status,
+        'page_title': 'LC Loans',
+        'loans': loan_list,
+        'total_outstanding': sum((loan.outstanding for loan in loan_list), Decimal('0')),
+        'total_taken': sum((loan.loan_amount for loan in loan_list), Decimal('0')),
+        'current_show': show,
     }
-    return render(request, 'accounts/lc_list.html', context)
-
-@is_superuser
-def add_lc(request):
-    """Add new letter of credit"""
-    if request.method == 'POST':
-        form = LetterOfCreditForm(request.POST)
-        if form.is_valid():
-            lc = form.save(commit=False)
-            lc.created_by = request.user
-            lc.save()
-            messages.success(request, f'Letter of Credit "{lc.lc_number}" created successfully!')
-            return redirect('accounts:lc_detail', pk=lc.pk)
-    else:
-        form = LetterOfCreditForm()
-
-    context = {
-        'active': 'accounts',
-        'page_title': 'Add Letter of Credit',
-        'form': form,
-    }
-    return render(request, 'accounts/lc_form.html', context)
-
-@is_superuser
-def lc_detail(request, pk):
-    """LC details: money received, loans taken against it and their repayments."""
-    lc = get_object_or_404(LetterOfCredit.objects.select_related('project', 'project__buyer'), pk=pk)
-    loans = lc.lc_loans.prefetch_related('repayments')
-
-    context = {
-        'active': 'accounts',
-        'page_title': f'LC - {lc.lc_number}',
-        'lc': lc,
-        'payments': lc.lc_payments.all(),
-        'loans': loans,
-        'loans_outstanding': sum((loan.outstanding for loan in loans), Decimal('0')),
-        'complete_form': LCCompleteForm(initial={
-            'realized_amount': max(lc.lc_outstanding, Decimal('0')),
-            'exchange_rate': services.last_exchange_rate(),
-            'bank_name': lc.bank_name,
-        }),
-    }
-    return render(request, 'accounts/lc_detail.html', context)
+    return render(request, 'accounts/lc_loans.html', context)
 
 @is_superuser
 def add_lc_payment(request, pk):
@@ -605,7 +565,7 @@ def add_lc_payment(request, pk):
                 payment.lc = lc
                 services.record_lc_receipt(payment, user=request.user)
             messages.success(request, f'Received {payment.amount} under "{lc.lc_number}" - added to the cash book.')
-            return redirect('accounts:lc_detail', pk=lc.pk)
+            return redirect('commercial:lc_detail', pk=lc.pk)
     else:
         form = LCPaymentForm(initial={'payment_date': date.today(), 'bank_name': lc.bank_name,
                                       'exchange_rate': services.last_exchange_rate()})
@@ -624,7 +584,7 @@ def add_lc_loan(request, pk):
     lc = get_object_or_404(LetterOfCredit, pk=pk)
     if not lc.is_open:
         messages.error(request, f'LC "{lc.lc_number}" is {lc.get_status_display().lower()} - loans can only be taken against an active LC.')
-        return redirect('accounts:lc_detail', pk=lc.pk)
+        return redirect('commercial:lc_detail', pk=lc.pk)
     if request.method == 'POST':
         form = LCLoanForm(request.POST)
         if form.is_valid():
@@ -636,7 +596,7 @@ def add_lc_loan(request, pk):
                 messages.error(request, str(exc))
             else:
                 messages.success(request, f'Loan of {loan.loan_amount} taken against "{lc.lc_number}" - added to the cash book.')
-            return redirect('accounts:lc_detail', pk=lc.pk)
+            return redirect('commercial:lc_detail', pk=lc.pk)
     else:
         form = LCLoanForm(initial={'loan_date': date.today(), 'bank_name': lc.bank_name})
 
@@ -654,7 +614,7 @@ def repay_lc_loan(request, pk):
     loan = get_object_or_404(LCLoan.objects.select_related('lc'), pk=pk)
     if loan.is_settled:
         messages.info(request, "This loan is already fully paid.")
-        return redirect('accounts:lc_detail', pk=loan.lc_id)
+        return redirect('commercial:lc_detail', pk=loan.lc_id)
     if request.method == 'POST':
         form = LCLoanRepaymentForm(request.POST, loan=loan)
         if form.is_valid():
@@ -669,7 +629,7 @@ def repay_lc_loan(request, pk):
                 messages.error(request, str(exc))
             else:
                 messages.success(request, f'Repaid {data["amount"]} on the loan against "{loan.lc.lc_number}".')
-                return redirect('accounts:lc_detail', pk=loan.lc_id)
+                return redirect('commercial:lc_detail', pk=loan.lc_id)
     else:
         form = LCLoanRepaymentForm(loan=loan, initial={'repayment_date': date.today()})
 
@@ -694,7 +654,7 @@ def complete_lc(request, pk):
     if not form.is_valid():
         for field, errors in form.errors.items():
             messages.error(request, f"{form[field].label if field != '__all__' else ''}: {' '.join(errors)}")
-        return redirect('accounts:lc_detail', pk=lc.pk)
+        return redirect('commercial:lc_detail', pk=lc.pk)
     data = form.cleaned_data
     try:
         adjusted, net = services.complete_lc(
@@ -711,7 +671,7 @@ def complete_lc(request, pk):
         messages.success(request, msg + f'; BDT {net:,.2f} added to the cash book.')
         if lc.loans_outstanding > 0:
             messages.warning(request, f'BDT {lc.loans_outstanding:,.2f} is still owed on its loan(s) - repay it from the LC page.')
-    return redirect('accounts:lc_detail', pk=lc.pk)
+    return redirect('commercial:lc_detail', pk=lc.pk)
 
 # -------------------------------------------------------------------- costs
 
@@ -722,7 +682,7 @@ def costs_list(request):
     entered separately (add_cost / add_overall_cost) and can be viewed
     together or apart.
     """
-    costs = Cost.objects.select_related('project', 'project__buyer', 'supplier', 'purchase_order').all()
+    costs = Cost.objects.select_related('project', 'project__buyer', 'supplier', 'supplier_pi', 'purchase_order').all()
 
     scope = request.GET.get('scope', '')
     if scope == 'order':
@@ -778,6 +738,15 @@ def _add_cost(request, form_class, title, kind):
         initial = {}
         if kind == 'order' and request.GET.get('order'):
             initial['project'] = request.GET['order']
+        pi_id = request.GET.get('pi')
+        if pi_id and pi_id.isdigit():
+            from apps.commercial.models import ProformaInvoice
+            pi = ProformaInvoice.objects.filter(pk=pi_id, kind='supplier').first()
+            if pi:
+                initial.update(supplier=pi.supplier_id, supplier_pi=pi.pk,
+                               description=f"Payment against PI {pi.reference_no or pi.pi_number}")
+                if kind == 'order' and pi.order_id:
+                    initial['project'] = pi.order_id
         form = form_class(initial=initial)
 
     context = {

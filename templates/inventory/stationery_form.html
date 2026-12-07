@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if stationery_item %}Edit{% else %}Add{% endif %} Stationery Item - SkyTex ERP{% endblock %}
+{% block title %}{% if stationery_item %}Edit{% else %}Add{% endif %} Stationery Item - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if stationery_item %}Edit{% else %}Add{% endif %} Stationery Item{% endblock %}
 

@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{{ dispatch.dispatch_number }} - SkyTex ERP{% endblock %}
+{% block title %}{{ dispatch.dispatch_number }} - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}Dispatch {{ dispatch.dispatch_number }}{% endblock %}
 

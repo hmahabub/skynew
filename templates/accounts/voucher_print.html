@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ voucher.voucher_number }} – Debit Voucher – Skytex Apparel Limited</title>
+<title>{{ voucher.voucher_number }} – Debit Voucher – {{ COMPANY.company_name }}</title>
 <style>
   :root {
     --ink: #111;
@@ -240,9 +240,9 @@
 
   <header class="head">
     <div class="title">
-      <h1>SKYTEX APPAREL LIMITED</h1>
-      <p class="tag">(100% Export Oriented Readymade Garments Factory)</p>
-      <p class="addr">Foysal Dostogir Complex, Besides CDA Market, Pahartali, Chattogram</p>
+      <h1>{{ COMPANY.company_name|upper }}</h1>
+      {% if COMPANY.tagline %}<p class="tag">{{ COMPANY.tagline }}</p>{% endif %}
+      <p class="addr">{{ COMPANY.document_address|linebreaksbr }}</p>
       <span class="kind">DEBIT VOUCHER</span>
     </div>
 

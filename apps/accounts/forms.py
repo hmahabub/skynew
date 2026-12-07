@@ -401,11 +401,30 @@ class LCCompleteForm(forms.Form):
     bank_name = forms.CharField(required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
     reference = forms.CharField(required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
 
+def _setup_supplier_pi(form):
+    from apps.commercial.models import ProformaInvoice
+    field = form.fields['supplier_pi']
+    field.queryset = ProformaInvoice.objects.filter(kind='supplier').exclude(status='cancelled').select_related('supplier')
+    field.label = 'Against Supplier PI'
+    field.help_text = "Optional - the supplier's proforma invoice this pays."
+
+
+def _clean_supplier_pi(form, cleaned_data):
+    """A supplier PI fixes the supplier: fill it in, or flag a mismatch."""
+    pi, supplier = cleaned_data.get('supplier_pi'), cleaned_data.get('supplier')
+    if pi:
+        if supplier and supplier.pk != pi.supplier_id:
+            form.add_error('supplier_pi', f"{pi.pi_number} is from {pi.party_name}, not {supplier.supplier_name}.")
+        elif not supplier:
+            cleaned_data['supplier'] = pi.supplier
+    return cleaned_data
+
+
 class OrderCostForm(forms.ModelForm):
     """A cost against one Order. Saved as paid - it goes straight out of the cash book."""
     class Meta:
         model = Cost
-        fields = ['project', 'purchase_order', 'cost_type', 'supplier', 'cost_date', 'description',
+        fields = ['project', 'purchase_order', 'cost_type', 'supplier', 'supplier_pi', 'cost_date', 'description',
                   'amount', 'paid_by', 'bank_name', 'reference', 'remarks']
         labels = {'project': 'Order', 'supplier': 'Paid to Supplier', 'amount': 'Amount (BDT)'}
         widgets = {
@@ -413,6 +432,7 @@ class OrderCostForm(forms.ModelForm):
             'purchase_order': forms.Select(attrs={'class': 'form-select'}),
             'cost_type': forms.Select(attrs={'class': 'form-select'}),
             'supplier': forms.Select(attrs={'class': 'form-select'}),
+            'supplier_pi': forms.Select(attrs={'class': 'form-select'}),
             'cost_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'description': forms.TextInput(attrs={'class': 'form-control'}),
             'amount': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.01'}),
@@ -430,6 +450,7 @@ class OrderCostForm(forms.ModelForm):
         self.fields['cost_date'].initial = date.today
         self.fields['supplier'].queryset = Supplier.objects.filter(is_active=True)
         self.fields['supplier'].help_text = "Optional - if a supplier was paid."
+        _setup_supplier_pi(self)
 
         if not settings.MERCHANDISING_ENABLED:
             self.fields.pop('purchase_order')
@@ -438,13 +459,13 @@ class OrderCostForm(forms.ModelForm):
         cleaned_data = super().clean()
         if cleaned_data.get('paid_by') == 'cash':
             cleaned_data['bank_name'] = ''
-        return cleaned_data
+        return _clean_supplier_pi(self, cleaned_data)
 
 class OverallCostForm(forms.ModelForm):
     """A running cost of the business (rent, salaries...) - not tied to an order. Saved as paid."""
     class Meta:
         model = Cost
-        fields = ['cost_type', 'supplier', 'cost_date', 'description', 'amount', 'paid_by', 'bank_name',
+        fields = ['cost_type', 'supplier', 'supplier_pi', 'cost_date', 'description', 'amount', 'paid_by', 'bank_name',
                   'reference', 'remarks']
         labels = {'supplier': 'Paid to Supplier', 'amount': 'Amount (BDT)'}
         widgets = {
@@ -452,6 +473,7 @@ class OverallCostForm(forms.ModelForm):
             'purchase_order': forms.Select(attrs={'class': 'form-select'}),
             'cost_type': forms.Select(attrs={'class': 'form-select'}),
             'supplier': forms.Select(attrs={'class': 'form-select'}),
+            'supplier_pi': forms.Select(attrs={'class': 'form-select'}),
             'cost_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'description': forms.TextInput(attrs={'class': 'form-control'}),
             'amount': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.01'}),
@@ -467,25 +489,27 @@ class OverallCostForm(forms.ModelForm):
         self.fields['cost_date'].initial = date.today
         self.fields['supplier'].queryset = Supplier.objects.filter(is_active=True)
         self.fields['supplier'].help_text = "Optional - if a supplier was paid."
+        _setup_supplier_pi(self)
 
 
     def clean(self):
         cleaned_data = super().clean()
         if cleaned_data.get('paid_by') == 'cash':
             cleaned_data['bank_name'] = ''
-        return cleaned_data
+        return _clean_supplier_pi(self, cleaned_data)
 
 class CostVoucherForm(forms.ModelForm):
     """Ask for money to be spent. Becomes a Cost once an admin approves it."""
     class Meta:
         model = CostVoucher
-        fields = ['project', 'cost_type', 'supplier', 'voucher_date', 'description', 'amount',
+        fields = ['project', 'cost_type', 'supplier', 'supplier_pi', 'voucher_date', 'description', 'amount',
                   'paid_by', 'bank_name', 'remarks']
         labels = {'project': 'Order (optional)', 'paid_by': 'Pay by', 'supplier': 'Pay to Supplier (optional)',
                   'amount': 'Amount (BDT)'}
         widgets = {
             'project': forms.Select(attrs={'class': 'form-select'}),
             'supplier': forms.Select(attrs={'class': 'form-select'}),
+            'supplier_pi': forms.Select(attrs={'class': 'form-select'}),
             'cost_type': forms.Select(attrs={'class': 'form-select'}),
             'voucher_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'description': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'What is the money for?'}),
@@ -499,6 +523,7 @@ class CostVoucherForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['project'].queryset = Project.objects.filter(is_active=True)
         self.fields['supplier'].queryset = Supplier.objects.filter(is_active=True)
+        _setup_supplier_pi(self)
         self.fields['cost_type'].choices = [
             ('', '---------'),
             ('Order costs', ORDER_COST_TYPES),
@@ -516,7 +541,7 @@ class CostVoucherForm(forms.ModelForm):
         if amount := cleaned_data.get('amount'):
             if amount <= 0:
                 self.add_error('amount', "Amount must be more than 0.")
-        return cleaned_data
+        return _clean_supplier_pi(self, cleaned_data)
 
 class CashBookEntryForm(forms.Form):
     """Manual cash book line: other money in / out, or moving money between cash and bank."""

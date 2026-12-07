@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}Warehouse Dashboard - SkyTex ERP{% endblock %}
+{% block title %}Warehouse Dashboard - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}Warehouse Dashboard{% endblock %}
 
@@ -257,7 +257,7 @@
             datasets: [{
                 label: 'Stock Movements',
                 data: {{ movement_data|safe }},
-                backgroundColor: '#667eea',
+                backgroundColor: '#0f766e',
                 borderRadius: 10
             }]
         },

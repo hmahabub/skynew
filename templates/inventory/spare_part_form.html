@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if spare_part %}Edit{% else %}Add{% endif %} Spare Part - SkyTex ERP{% endblock %}
+{% block title %}{% if spare_part %}Edit{% else %}Add{% endif %} Spare Part - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if spare_part %}Edit{% else %}Add{% endif %} Spare Part{% endblock %}
 

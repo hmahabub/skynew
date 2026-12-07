@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}Departments - SkyTex ERP{% endblock %}
+{% block title %}Departments - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}Department Management{% endblock %}
 
@@ -35,8 +35,13 @@
                             <i class="fas fa-ellipsis-v"></i>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="#"><i class="fas fa-edit"></i> Edit</a></li>
-                            <li><a class="dropdown-item" href="#"><i class="fas fa-trash"></i> Delete</a></li>
+                            <li><a class="dropdown-item" href="{% url 'hr:edit_department' department.pk %}"><i class="fas fa-edit"></i> Edit</a></li>
+                            <li>
+                                <form method="post" action="{% url 'hr:delete_department' department.pk %}" onsubmit="return confirm('Delete department {{ department.name|escapejs }}?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-trash"></i> Delete</button>
+                                </form>
+                            </li>
                         </ul>
                     </div>
                 </div>

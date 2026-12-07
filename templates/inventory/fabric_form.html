@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if fabric %}Edit{% else %}Add{% endif %} Fabric - SkyTex ERP{% endblock %}
+{% block title %}{% if fabric %}Edit{% else %}Add{% endif %} Fabric - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if fabric %}Edit{% else %}Add{% endif %} Fabric{% endblock %}
 

@@ -11,6 +11,7 @@ urlpatterns = [
     path('', include('apps.dashboard.urls')),  # Dashboard as home
     path('hr/', include('apps.hr.urls')),
     path('accounts/', include('apps.accounts.urls')),
+    path('commercial/', include('apps.commercial.urls')),
     path('inventory/', include('apps.inventory.urls')),
     path('login/', auth_views.LoginView.as_view(template_name='base/login.html'), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),

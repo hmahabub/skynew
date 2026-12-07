@@ -1,116 +1,152 @@
 {% extends 'base/base.html' %}
-{% load static %}
-{% load hr_extras %}
+{% load static money %}
 
-{% block title %}Payroll Management - SkyTex ERP{% endblock %}
+{% block title %}Payroll - {{ COMPANY.erp_name }}{% endblock %}
 
-{% block page_title %}Payroll Management{% endblock %}
+{% block page_title %}Payroll{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
     <div class="page-header">
-        <div class="d-flex justify-content-between align-items-center">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-                <h5 class="mb-1">Payroll Management</h5>
-                <p class="text-muted small mb-0">Process and manage employee payroll</p>
+                <h5 class="mb-1">Payroll &mdash; {{ period_label }}</h5>
+                <p class="text-muted small mb-0">
+                    <strong>1.</strong> Generate &rarr; <strong>2.</strong> Approve the month &rarr; <strong>3.</strong> Mark Paid
+                    (records one <em>Salaries</em> cost in Accounts and takes it out of the Cash Book).
+                </p>
             </div>
-            <div>
-                <a href="{% url 'hr:generate_payroll' %}" class="btn btn-gradient">
-                    <i class="fas fa-calculator"></i> Generate Payroll
-                </a>
+            <div class="d-flex gap-2">
+                {% if payrolls %}
+                <a href="{% url 'hr:payslips' %}?month={{ month }}&year={{ year }}" target="_blank" class="btn btn-outline-secondary"><i class="fas fa-print"></i> Print Payslips</a>
+                {% endif %}
+                <a href="{% url 'hr:generate_payroll' %}" class="btn btn-gradient"><i class="fas fa-calculator"></i> Generate Payroll</a>
             </div>
         </div>
     </div>
-    
-    <!-- Filter -->
+
     <div class="filter-section">
-        <form method="get" class="row g-3">
-            <div class="col-md-2">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-4">
                 <label class="form-label small">Month</label>
-                <select name="month" class="form-select">
-                    <option value="">All Months</option>
-                    {% for m in months %}
-                    <option value="{{ m }}" {% if m == current_month %}selected{% endif %}>
-                        {{ m }}
-                    </option>
+                <select class="form-select" onchange="var v=this.value.split('-'); location.search='?year='+v[0]+'&month='+v[1];">
+                    {% for y, m, label in periods %}
+                    <option value="{{ y }}-{{ m }}" {% if y == year and m == month %}selected{% endif %}>{{ label }}</option>
+                    {% empty %}
+                    <option>{{ period_label }}</option>
                     {% endfor %}
                 </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small">Year</label>
-                <select name="year" class="form-select">
-                    <option value="">All Years</option>
-                    {% for year in years %}
-                        <option value="{{ year }}"
-                            {% if request.GET.year == year|stringformat:"s" or year == current_year %}
-                                selected
-                            {% endif %}>
-                            {{ year }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-2 d-flex align-items-end">
-                <button type="submit" class="btn btn-primary w-100">
-                    <i class="fas fa-filter"></i> Filter
-                </button>
             </div>
         </form>
     </div>
-    
-    <!-- Payroll Table -->
+
+    {% if payrolls %}
+    <div class="row g-3 mb-3">
+        <div class="col-md-3"><div class="stat-card mb-0"><div class="small text-muted">Employees</div><div class="h4 mb-0">{{ count }}</div></div></div>
+        <div class="col-md-3"><div class="stat-card mb-0"><div class="small text-muted">Total Earnings</div><div class="h5 mb-0">{{ total_earnings|bdt }}</div></div></div>
+        <div class="col-md-3"><div class="stat-card mb-0"><div class="small text-muted">Total Deductions</div><div class="h5 mb-0 text-danger">{{ total_deductions|bdt }}</div></div></div>
+        <div class="col-md-3"><div class="stat-card mb-0"><div class="small text-muted">Net Payable</div><div class="h4 mb-0 text-success">{{ total_net|bdt }}</div></div></div>
+    </div>
+
+    {% if all_paid %}
+    <div class="alert alert-success py-2">
+        <i class="fas fa-check-circle"></i> {{ period_label }} payroll is paid.
+        {% if salary_cost %}Recorded in Accounts as a Salaries cost of {{ salary_cost.amount|bdt }} on {{ salary_cost.cost_date|date:"d M Y" }}.{% endif %}
+    </div>
+    {% elif user.is_superuser %}
+        {% if can_approve %}
+        <div class="stat-card d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div><strong>Step 2:</strong> Check the figures below, then approve. Approved payroll can't be regenerated.</div>
+            <form method="post" action="{% url 'hr:approve_payroll_month' %}" onsubmit="return confirm('Approve {{ period_label }} payroll?');">
+                {% csrf_token %}
+                <input type="hidden" name="month" value="{{ month }}"><input type="hidden" name="year" value="{{ year }}">
+                <button class="btn btn-success"><i class="fas fa-check"></i> Approve {{ period_label }}</button>
+            </form>
+        </div>
+        {% endif %}
+        {% if can_pay %}
+        <div class="stat-card">
+            <div class="mb-2"><strong>Step 3:</strong> Mark approved salaries as paid. One <em>Salaries &amp; Wages</em> cost is recorded in Accounts.</div>
+            <form method="post" action="{% url 'hr:pay_payroll_month' %}" class="row g-2 align-items-end"
+                  onsubmit="return confirm('Mark {{ period_label }} payroll as paid and record it in Accounts?');">
+                {% csrf_token %}
+                <input type="hidden" name="month" value="{{ month }}"><input type="hidden" name="year" value="{{ year }}">
+                <div class="col-md-2">
+                    <label class="form-label small">Paid by</label>
+                    <select name="paid_by" class="form-select" id="payPaidBy">
+                        <option value="bank">Bank</option>
+                        <option value="cash">Cash</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Payment date</label>
+                    <input type="date" name="payment_date" class="form-control" value="{{ today|date:'Y-m-d' }}">
+                </div>
+                <div class="col-md-3" id="payBank">
+                    <label class="form-label small">Bank name</label>
+                    <input type="text" name="bank_name" class="form-control">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Reference (optional)</label>
+                    <input type="text" name="reference" class="form-control">
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-gradient w-100"><i class="fas fa-money-bill-wave"></i> Mark Paid</button>
+                </div>
+            </form>
+        </div>
+        {% endif %}
+    {% elif can_approve or can_pay %}
+    <div class="alert alert-info py-2"><i class="fas fa-info-circle"></i> Waiting for an administrator to {% if can_approve %}approve{% else %}pay{% endif %} this month's payroll.</div>
+    {% endif %}
+    {% endif %}
+
     <div class="stat-card">
         <div class="table-responsive">
-            <table class="table table-hover">
+            <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
                         <th>Employee</th>
-                        <th>Department</th>
-                        <th>Month/Year</th>
-                        <th>Basic Pay</th>
-                        <th>Attendance<br><small class="text-muted fw-normal">(Present/Absent)</small></th>
-                        <th>Overtime</th>
-                        <th>Bonus</th>
-                        <th>Earnings</th>
-                        <th>Deductions</th>
-                        <th>Net Payable</th>
+                        <th class="text-center">Days<br><small class="text-muted fw-normal">P / A / Late</small></th>
+                        <th class="text-end">Basic</th>
+                        <th class="text-end">Overtime</th>
+                        <th class="text-end">Bonus</th>
+                        <th class="text-end">Earnings</th>
+                        <th class="text-end">Deductions</th>
+                        <th class="text-end">Net Payable</th>
                         <th>Status</th>
+                        <th></th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for payroll in payrolls %}
-                    <tr>
+                    {% for p in payrolls %}
+                    <tr {% if p.status == 'cancelled' %}class="text-muted text-decoration-line-through"{% endif %}>
                         <td>
-                            <a href="{% url 'hr:employee_detail' payroll.employee.pk %}">
-                                {{ payroll.employee.full_name }}
-                            </a>
+                            <a href="{% url 'hr:employee_detail' p.employee.pk %}"><strong>{{ p.employee.full_name }}</strong></a>
+                            <div class="small text-muted">{{ p.employee.employee_id }} &middot; {{ p.employee.department.name|default:"-" }}</div>
                         </td>
-                        <td>{{ payroll.employee.department.name|default:"-" }}</td>
-                        <td>{{ payroll.month }}/{{ payroll.year }}</td>
-                        <td>{{ payroll.basic_pay|floatformat:2 }}</td>
+                        <td class="text-center small">{{ p.days_present }} / {{ p.days_absent }} / {{ p.days_late }}</td>
+                        <td class="text-end">{{ p.basic_pay|bdt }}</td>
+                        <td class="text-end">{{ p.overtime_amount|bdt }}</td>
+                        <td class="text-end">{{ p.bonus|bdt }}</td>
+                        <td class="text-end">{{ p.total_earnings|bdt }}</td>
+                        <td class="text-end text-danger">{{ p.total_deductions|bdt }}</td>
+                        <td class="text-end"><strong>{{ p.net_payable|bdt }}</strong></td>
                         <td>
-                            <span class="badge bg-success">{{ payroll.days_present }}P</span>
-                            <span class="badge bg-danger">{{ payroll.days_absent }}A</span>
+                            <span class="badge bg-{% if p.status == 'paid' %}success{% elif p.status == 'approved' %}primary{% elif p.status == 'processed' %}info{% else %}secondary{% endif %}">{{ p.get_status_display }}</span>
                         </td>
-                        <td>{{ payroll.overtime_amount|floatformat:2 }}</td>
-                        <td>{{ payroll.bonus|floatformat:2 }}</td>
-                        <td>{{ payroll.total_earnings|floatformat:2 }}</td>
-                        <td>{{ payroll.total_deductions|floatformat:2 }}</td>
-                        <td><strong>{{ payroll.net_payable|floatformat:2 }}</strong></td>
-                        <td>
-                            <span class="badge bg-{% if payroll.status == 'paid' %}success{% elif payroll.status == 'processed' %}info{% elif payroll.status == 'approved' %}warning{% else %}secondary{% endif %}">
-                                {{ payroll.get_status_display }}
-                            </span>
+                        <td class="text-end">
+                            {% if p.status != 'cancelled' %}
+                            <a href="{% url 'hr:payslips' %}?month={{ month }}&year={{ year }}&employee={{ p.employee.pk }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Payslip"><i class="fas fa-file-invoice"></i></a>
+                            {% endif %}
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="11" class="text-center py-4">
-                            <i class="fas fa-file-invoice fa-3x text-muted mb-3 d-block"></i>
-                            <p class="text-muted">No payroll records found</p>
-                            <a href="{% url 'hr:generate_payroll' %}" class="btn btn-gradient btn-sm">
-                                <i class="fas fa-calculator"></i> Generate Payroll
-                            </a>
+                        <td colspan="10" class="text-center py-4 text-muted">
+                            <i class="fas fa-file-invoice fa-2x mb-2 d-block"></i>
+                            No payroll for {{ period_label }} yet.
+                            <div class="mt-2"><a href="{% url 'hr:generate_payroll' %}" class="btn btn-gradient btn-sm"><i class="fas fa-calculator"></i> Generate Payroll</a></div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -119,4 +155,12 @@
         </div>
     </div>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var paidBy = document.getElementById('payPaidBy');
+    if (!paidBy) return;
+    function toggle() { document.getElementById('payBank').style.display = paidBy.value === 'bank' ? '' : 'none'; }
+    paidBy.addEventListener('change', toggle); toggle();
+});
+</script>
 {% endblock %}

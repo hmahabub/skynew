@@ -766,6 +766,9 @@ class Cost(models.Model):
     # Who was paid, if it was a supplier - this is how money paid to
     # suppliers is tracked (there are no separate supplier payments).
     supplier = models.ForeignKey(Supplier, on_delete=models.SET_NULL, null=True, blank=True, related_name='costs')
+    # The supplier's proforma invoice this pays against (Commercial module).
+    supplier_pi = models.ForeignKey('commercial.ProformaInvoice', on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='costs', limit_choices_to={'kind': 'supplier'})
     purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name='costs')
     cost_type = models.CharField(max_length=20, choices=COST_TYPES)
     cost_date = models.DateField()
@@ -811,6 +814,8 @@ class CostVoucher(models.Model):
     project = models.ForeignKey(Project, on_delete=models.SET_NULL, null=True, blank=True, related_name='vouchers',
                                 help_text="Leave blank for an overall (non-order) cost.")
     supplier = models.ForeignKey(Supplier, on_delete=models.SET_NULL, null=True, blank=True, related_name='cost_vouchers')
+    supplier_pi = models.ForeignKey('commercial.ProformaInvoice', on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='vouchers', limit_choices_to={'kind': 'supplier'})
     cost_type = models.CharField(max_length=20, choices=Cost.COST_TYPES)
     voucher_date = models.DateField(default=date.today)
     description = models.CharField(max_length=200)

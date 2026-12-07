@@ -73,3 +73,33 @@ def format_taka(amount):
             groups.insert(0, head)
         whole = ','.join(groups + [tail])
     return f"{sign}{whole}.{fraction}"
+
+
+def _integer_in_words_international(n):
+    """Words using the international system: Billion, Million, Thousand, Hundred."""
+    if n == 0:
+        return 'Zero'
+    parts = []
+    for size, name in ((1_000_000_000, 'Billion'), (1_000_000, 'Million'), (1000, 'Thousand')):
+        chunk, n = divmod(n, size)
+        if chunk:
+            parts.append(f"{_integer_in_words_international(chunk) if chunk >= 1000 else _three_digits(chunk)} {name}")
+    if n:
+        parts.append(_three_digits(n))
+    return ' '.join(parts)
+
+
+def usd_in_words(amount):
+    """e.g. 30900.50 -> 'US Dollars Thirty Thousand Nine Hundred and Fifty Cents Only'"""
+    amount = _to_decimal(amount)
+    dollars = int(amount)
+    cents = int((amount - dollars) * 100)
+    words = f"US Dollars {_integer_in_words_international(dollars)}"
+    if cents:
+        words += f" and {_two_digits(cents)} Cents"
+    return words + " Only"
+
+
+def format_usd(amount):
+    """International grouping: 1234567.5 -> '1,234,567.50'"""
+    return f"{_to_decimal(amount):,.2f}"

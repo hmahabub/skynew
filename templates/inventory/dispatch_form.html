@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if dispatch %}Edit{% else %}Create{% endif %} Dispatch - SkyTex ERP{% endblock %}
+{% block title %}{% if dispatch %}Edit{% else %}Create{% endif %} Dispatch - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if dispatch %}Edit{% else %}Create{% endif %} Dispatch{% endblock %}
 

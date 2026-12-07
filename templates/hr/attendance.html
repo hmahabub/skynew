@@ -1,137 +1,161 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}Attendance Management - SkyTex ERP{% endblock %}
+{% block title %}Daily Attendance - {{ COMPANY.erp_name }}{% endblock %}
 
-{% block page_title %}Attendance Management{% endblock %}
+{% block page_title %}Daily Attendance{% endblock %}
+
+{% block extra_css %}
+<style>
+    .att-status .btn { min-width: 2.6rem; font-weight: 600; }
+    .att-status .btn-check:checked + .btn-outline-success { background: #198754; color: #fff; }
+    .att-row.is-unmarked { background: #fff8e1; }
+    .att-row input[type=time] { min-width: 6.5rem; }
+    .att-row .ot { max-width: 5rem; }
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
     <div class="page-header">
-        <div class="d-flex justify-content-between align-items-center">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-                <h5 class="mb-1">Daily Attendance</h5>
-                <p class="text-muted small mb-0">Mark and manage employee attendance</p>
+                <h5 class="mb-1">Daily Attendance &mdash; {{ day|date:"l, d M Y" }}</h5>
+                <p class="text-muted small mb-0">
+                    Pick a status for each person, add times if you have them, then <strong>Save</strong> once at the bottom.
+                    Late is worked out from each employee's shift; overtime is suggested from the times if left blank.
+                </p>
             </div>
-            <div>
-                <a href="{% url 'hr:bulk_attendance' %}" class="btn btn-gradient">
-                    <i class="fas fa-users"></i> Bulk Attendance
-                </a>
-                <a href="{% url 'hr:export_attendance' %}?date={{ current_date|date:'Y-m-d' }}" class="btn btn-success">
-                    <i class="fas fa-file-export"></i> Export CSV
-                </a>
-            </div>
+            <a href="{% url 'hr:export_attendance' %}?date={{ day|date:'Y-m-d' }}" class="btn btn-outline-secondary">
+                <i class="fas fa-file-csv"></i> Export CSV
+            </a>
         </div>
     </div>
-    
-    <div class="row">
-        <div class="col-md-8">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h6 class="mb-0">Attendance for {{ current_date|date:"l, d F Y" }}</h6>
-                    <a href="{% url 'hr:attendance_view' %}?date={{ current_date|date:'Y-m-d' }}" class="btn btn-sm btn-link">
-                        <i class="fas fa-sync"></i> Refresh
-                    </a>
-                </div>
-                
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>Employee</th>
-                                <th>Department</th>
-                                <th>Check In</th>
-                                <th>Check Out</th>
-                                <th>Status</th>
-                                <th>Overtime</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for attendance in attendances %}
-                            <tr>
-                                <td>{{ forloop.counter }}</td>
-                                <td>
-                                    <a href="{% url 'hr:employee_detail' attendance.employee.pk %}">
-                                        {{ attendance.employee.full_name }}
-                                    </a>
-                                </td>
-                                <td>{{ attendance.employee.department.name|default:"-" }}</td>
-                                <td>{{ attendance.check_in_time|default:"-" }}</td>
-                                <td>{{ attendance.check_out_time|default:"-" }}</td>
-                                <td>
-                                    <span class="badge bg-{% if attendance.status == 'present' %}success{% elif attendance.status == 'absent' %}danger{% elif attendance.status == 'late' %}warning{% else %}secondary{% endif %}">
-                                        {{ attendance.get_status_display }}
-                                        {% if attendance.is_late %}
-                                            <i class="fas fa-clock text-warning" title="Late: {{ attendance.late_minutes }} minutes"></i>
-                                        {% endif %}
-                                    </span>
-                                </td>
-                                <td>{{ attendance.overtime_hours|floatformat:1 }}h</td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="7" class="text-center py-4">
-                                    <i class="fas fa-calendar-times fa-3x text-muted mb-3 d-block"></i>
-                                    <p class="text-muted">No attendance records for this date</p>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-        
-        <div class="col-md-4">
-            <!-- Quick Mark Attendance -->
-            <div class="stat-card">
-                <h6 class="mb-3">Quick Mark Attendance</h6>
-                <form method="post">
-                    {% csrf_token %}
-                    {{ form.as_p }}
-                    <button type="submit" class="btn btn-gradient w-100">
-                        <i class="fas fa-check"></i> Mark Attendance
-                    </button>
-                </form>
-            </div>
-            
-            <!-- Employees Without Attendance -->
-            <div class="stat-card">
-                <h6 class="mb-3">Employees Without Attendance</h6>
-                <div class="list-group list-group-flush">
-                    {% for employee in employees_without %}
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <div>
-                            <small>{{ employee.full_name }}</small>
-                            <br>
-                            <small class="text-muted">{{ employee.employee_id }}</small>
-                        </div>
-                        <a href="#" class="btn btn-sm btn-outline-primary mark-attendance" data-id="{{ employee.pk }}">
-                            <i class="fas fa-check"></i>
-                        </a>
-                    </div>
-                    {% empty %}
-                    <p class="text-muted text-center my-3">All employees have attendance marked</p>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-{% endblock %}
 
-{% block extra_js %}
+    <div class="filter-section">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-auto">
+                <a href="?date={{ previous_day|date:'Y-m-d' }}&department={{ current_department }}" class="btn btn-outline-secondary" title="Previous day"><i class="fas fa-chevron-left"></i></a>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Date</label>
+                <input type="date" name="date" class="form-control" value="{{ day|date:'Y-m-d' }}" onchange="this.form.submit()">
+            </div>
+            <div class="col-auto">
+                <a href="?date={{ next_day|date:'Y-m-d' }}&department={{ current_department }}" class="btn btn-outline-secondary" title="Next day"><i class="fas fa-chevron-right"></i></a>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Department</label>
+                <select name="department" class="form-select" onchange="this.form.submit()">
+                    <option value="">All Departments</option>
+                    {% for d in departments %}
+                    <option value="{{ d.pk }}" {% if current_department == d.pk|stringformat:'s' %}selected{% endif %}>{{ d.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </form>
+    </div>
+
+    <div class="row g-2 mb-2">
+        <div class="col"><div class="stat-card text-center py-2 mb-0"><div class="small text-muted">Present</div><div class="h4 mb-0 text-success">{{ counts.present }}</div></div></div>
+        <div class="col"><div class="stat-card text-center py-2 mb-0"><div class="small text-muted">Late</div><div class="h4 mb-0 text-warning">{{ counts.late }}</div></div></div>
+        <div class="col"><div class="stat-card text-center py-2 mb-0"><div class="small text-muted">Absent</div><div class="h4 mb-0 text-danger">{{ counts.absent }}</div></div></div>
+        <div class="col"><div class="stat-card text-center py-2 mb-0"><div class="small text-muted">Half Day</div><div class="h4 mb-0 text-info">{{ counts.half_day }}</div></div></div>
+        <div class="col"><div class="stat-card text-center py-2 mb-0"><div class="small text-muted">On Leave</div><div class="h4 mb-0 text-primary">{{ counts.leave }}</div></div></div>
+        <div class="col"><div class="stat-card text-center py-2 mb-0"><div class="small text-muted">Not Marked</div><div class="h4 mb-0">{{ counts.unmarked }}</div></div></div>
+    </div>
+
+    {% if is_future %}
+    <div class="alert alert-warning py-2"><i class="fas fa-exclamation-triangle"></i> This date is in the future.</div>
+    {% endif %}
+
+    <form method="post" class="stat-card" id="attendanceForm">
+        {% csrf_token %}
+        <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+        <input type="hidden" name="department" value="{{ current_department }}">
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <div class="d-flex gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm btn-outline-success" id="markAllPresent"><i class="fas fa-check-double"></i> Mark all unmarked as Present</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="markAllHoliday"><i class="fas fa-umbrella-beach"></i> Mark all as Holiday</button>
+            </div>
+            <span class="small text-muted">{{ rows|length }} employee{{ rows|length|pluralize }}</span>
+        </div>
+
+        <div class="table-responsive" data-no-print>
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Employee</th>
+                        <th>Status</th>
+                        <th>In</th>
+                        <th>Out</th>
+                        <th title="Overtime hours - leave blank to work it out from the times">OT hrs</th>
+                        <th>Remarks</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    {% with e=row.employee r=row.record %}
+                    <tr class="att-row {% if not r and not row.leave %}is-unmarked{% endif %}" data-row>
+                        <td>
+                            <a href="{% url 'hr:employee_detail' e.pk %}"><strong>{{ e.full_name }}</strong></a>
+                            <div class="small text-muted">{{ e.employee_id }} &middot; {{ e.department.name|default:"-" }} &middot; {{ e.get_shift_display }}</div>
+                        </td>
+                        {% if row.leave %}
+                        <td colspan="5">
+                            <span class="badge bg-primary">On approved {{ row.leave.get_leave_type_display }}</span>
+                            <span class="small text-muted">{{ row.leave.start_date|date:"d M" }} &ndash; {{ row.leave.end_date|date:"d M" }}</span>
+                        </td>
+                        {% else %}
+                        <td>
+                            <div class="btn-group btn-group-sm att-status" role="group" aria-label="Status for {{ e.full_name }}">
+                                {% for code, label in statuses %}
+                                <input type="radio" class="btn-check" name="status_{{ e.pk }}" id="s{{ e.pk }}_{{ code }}" value="{{ code }}" autocomplete="off" {% if r.status == code %}checked{% endif %}>
+                                <label class="btn btn-outline-{% if code == 'present' %}success{% elif code == 'late' %}warning{% elif code == 'absent' %}danger{% elif code == 'half_day' %}info{% else %}secondary{% endif %}" for="s{{ e.pk }}_{{ code }}" title="{{ label }}">{% if code == 'present' %}P{% elif code == 'late' %}L{% elif code == 'absent' %}A{% elif code == 'half_day' %}½{% else %}H{% endif %}</label>
+                                {% endfor %}
+                            </div>
+                            {% if r.is_late %}<div class="small text-warning">{{ r.late_minutes }} min late</div>{% endif %}
+                        </td>
+                        <td><input type="time" class="form-control form-control-sm" name="in_{{ e.pk }}" value="{{ r.check_in_time|time:'H:i' }}"></td>
+                        <td><input type="time" class="form-control form-control-sm" name="out_{{ e.pk }}" value="{{ r.check_out_time|time:'H:i' }}"></td>
+                        <td><input type="number" class="form-control form-control-sm ot" name="ot_{{ e.pk }}" step="0.5" min="0" value="{% if r.overtime_hours %}{{ r.overtime_hours|floatformat:'-1' }}{% endif %}" placeholder="auto"></td>
+                        <td><input type="text" class="form-control form-control-sm" name="remarks_{{ e.pk }}" value="{{ r.remarks|default:'' }}"></td>
+                        {% endif %}
+                    </tr>
+                    {% endwith %}
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">No active employees{% if current_department %} in this department{% endif %}.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="border-top pt-3 mt-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="small text-muted">P = Present &middot; L = Late &middot; A = Absent &middot; ½ = Half day &middot; H = Holiday. Rows left blank stay unmarked.</span>
+            <button type="submit" class="btn btn-gradient"><i class="fas fa-save"></i> Save attendance</button>
+        </div>
+    </form>
+</div>
 <script>
-    $(document).ready(function() {
-        // Quick mark attendance
-        $('.mark-attendance').click(function(e) {
-            e.preventDefault();
-            const employeeId = $(this).data('id');
-            // Implement quick attendance marking with AJAX
-            // For now, redirect to attendance form
-            window.location.href = "{% url 'hr:attendance_view' %}?employee=" + employeeId;
+document.addEventListener('DOMContentLoaded', function () {
+    function markAll(code, onlyUnmarked) {
+        document.querySelectorAll('[data-row]').forEach(function (row) {
+            var radios = row.querySelectorAll('input[type=radio]');
+            if (!radios.length) return;
+            var anyChecked = Array.prototype.some.call(radios, function (r) { return r.checked; });
+            if (onlyUnmarked && anyChecked) return;
+            radios.forEach(function (r) { r.checked = (r.value === code); });
+            row.classList.remove('is-unmarked');
         });
+    }
+    document.getElementById('markAllPresent').addEventListener('click', function () { markAll('present', true); });
+    document.getElementById('markAllHoliday').addEventListener('click', function () {
+        if (confirm('Mark everyone on this screen as Holiday?')) markAll('holiday', false);
     });
+    document.querySelectorAll('[data-row] input[type=radio]').forEach(function (r) {
+        r.addEventListener('change', function () { r.closest('[data-row]').classList.remove('is-unmarked'); });
+    });
+});
 </script>
 {% endblock %}

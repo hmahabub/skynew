@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}Generate Payroll - Review - SkyTex ERP{% endblock %}
+{% block title %}Generate Payroll - Review - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}Generate Payroll - Review{% endblock %}
 
@@ -31,6 +31,13 @@
                     is an unexcused absence. The <strong>Absence Deduction</strong>, <strong>Overtime Amount</strong>,
                     and <strong>Bonus</strong> columns are pre-filled from this and can be edited before confirming.
                 </div>
+
+                {% if locked_count %}
+                <div class="alert alert-info">
+                    <i class="fas fa-lock"></i>
+                    {{ locked_count }} employee(s) already have approved or paid payroll for this month - they are left unchanged.
+                </div>
+                {% endif %}
 
                 {% if existing_count %}
                 <div class="alert alert-warning">

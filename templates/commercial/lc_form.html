@@ -1,0 +1,51 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} - {{ COMPANY.erp_name }}{% endblock %}
+
+{% block page_title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="stat-card">
+                <form method="post">
+                    {% csrf_token %}
+                    {% for error in form.non_field_errors %}<div class="alert alert-danger py-2">{{ error }}</div>{% endfor %}
+
+                    <div class="row">
+                        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.lc_number %}</div>
+                        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.project %}</div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.lc_date %}</div>
+                        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.expiry_date %}</div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.bank_name %}</div>
+                        <div class="col-md-3">{% include 'accounts/includes/field.html' with field=form.lc_amount %}</div>
+                        <div class="col-md-3">{% include 'accounts/includes/field.html' with field=form.currency %}</div>
+                    </div>
+
+                    {% include 'accounts/includes/field.html' with field=form.proforma_invoices %}
+
+                    <div class="row">
+                        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.status %}</div>
+                        <div class="col-md-8">{% include 'accounts/includes/field.html' with field=form.remarks %}</div>
+                    </div>
+
+                    <div class="mt-2 border-top pt-3">
+                        <button type="submit" class="btn btn-gradient">
+                            <i class="fas fa-save"></i> {% if lc %}Update{% else %}Create{% endif %} LC
+                        </button>
+                        <a href="{% if lc %}{% url 'commercial:lc_detail' lc.pk %}{% else %}{% url 'commercial:lc_list' %}{% endif %}" class="btn btn-secondary">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

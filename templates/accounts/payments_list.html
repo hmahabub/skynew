@@ -2,7 +2,7 @@
 {% load static %}
 {% load money %}
 
-{% block title %}Payments - SkyTex ERP{% endblock %}
+{% block title %}Payments - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}Payments{% endblock %}
 
@@ -105,7 +105,7 @@
                         </td>
                         <td>
                             {% if row.source == 'lc' %}
-                                <a href="{% url 'accounts:lc_detail' row.lc.pk %}" class="badge bg-primary text-decoration-none">{{ row.via }}</a>
+                                <a href="{% url 'commercial:lc_detail' row.lc.pk %}" class="badge bg-primary text-decoration-none">{{ row.via }}</a>
                             {% else %}
                                 <span class="badge bg-success">{{ row.via }}</span>
                             {% endif %}

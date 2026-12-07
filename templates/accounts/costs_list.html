@@ -2,7 +2,7 @@
 {% load static %}
 {% load money %}
 
-{% block title %}Costs - SkyTex ERP{% endblock %}
+{% block title %}Costs - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}Costs{% endblock %}
 
@@ -111,7 +111,7 @@
                             {% endif %}
                         </td>
                         <td>{{ cost.get_cost_type_display }}</td>
-                        <td>{{ cost.supplier.supplier_name|default:"-" }}</td>
+                        <td>{{ cost.supplier.supplier_name|default:"-" }}{% if cost.supplier_pi %}<div class="small"><a href="{% url 'commercial:pi_detail' cost.supplier_pi.pk %}">{{ cost.supplier_pi.pi_number }}</a></div>{% endif %}</td>
                         {% if MERCHANDISING_ENABLED %}<td>{{ cost.purchase_order.po_number|default:"-" }}</td>{% endif %}
                         <td>{{ cost.description|default:"-" }}{% if cost.voucher %} <span class="badge bg-info" title="From an approved voucher">{{ cost.voucher.voucher_number }}</span>{% endif %}</td>
                         <td><strong>{{ cost.amount|bdt }}</strong></td>

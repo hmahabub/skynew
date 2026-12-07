@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if cost_sheet %}Edit{% else %}Add{% endif %} Cost Sheet - SkyTex ERP{% endblock %}
+{% block title %}{% if cost_sheet %}Edit{% else %}Add{% endif %} Cost Sheet - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if cost_sheet %}Edit{% else %}Add{% endif %} Cost Sheet{% endblock %}
 

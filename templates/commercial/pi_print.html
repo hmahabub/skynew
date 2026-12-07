@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ pi.pi_number }} – Proforma Invoice – {{ COMPANY.company_name }}</title>
+<style>
+  :root { --ink: #111; --line: 1px solid #111; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    background: #d9dbde;
+    font-family: Tahoma, Verdana, "Segoe UI", sans-serif;
+    color: var(--ink);
+  }
+  .toolbar {
+    max-width: 210mm;
+    margin: 0 auto 12px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .toolbar a, .toolbar button {
+    font: 600 14px/1 Tahoma, Verdana, sans-serif;
+    padding: 9px 16px;
+    border: 1px solid #111;
+    border-radius: 4px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .toolbar a { background: #fff; color: #111; }
+  .toolbar button { background: #111; color: #fff; }
+  .toolbar a:focus-visible, .toolbar button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+  /* ---------- the PI (A4 portrait) ---------- */
+  .sheet {
+    position: relative;
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto;
+    padding: 14mm 14mm 12mm;
+    background: #fff;
+    box-shadow: 0 2px 14px rgba(0,0,0,.25);
+    font-size: 9.5pt;
+    display: flex;
+    flex-direction: column;
+    gap: 5mm;
+  }
+  .letterhead { text-align: center; border-bottom: 2px solid #111; padding-bottom: 3mm; }
+  .letterhead h1 { margin: 0; font: 900 20pt/1 "Arial Black", Arial, Helvetica, sans-serif; letter-spacing: .3px; }
+  .letterhead p { margin: 1mm 0 0; font-family: "Times New Roman", Times, serif; }
+  .letterhead .tag { font-size: 9pt; }
+  .letterhead .addr { font-size: 8pt; }
+  .doc-title {
+    align-self: center;
+    background: #000;
+    color: #fff;
+    padding: 1mm 6mm;
+    font: 700 12pt/1.2 "Arial Narrow", Arial, sans-serif;
+    letter-spacing: .6px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .parties { display: grid; grid-template-columns: 1fr 70mm; gap: 6mm; }
+  .box { border: var(--line); padding: 2.5mm 3mm; }
+  .box h3 { margin: 0 0 1.5mm; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .4px; }
+  .box p { margin: .6mm 0; }
+  .meta-row { display: flex; justify-content: space-between; gap: 2mm; }
+  .meta-row span:first-child { font-weight: 700; }
+  table.items { width: 100%; border-collapse: collapse; }
+  table.items th, table.items td { border: var(--line); padding: 1.6mm 2mm; vertical-align: top; }
+  table.items th { background: #eee; font-size: 8.5pt; text-transform: uppercase; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  table.items td.num { text-align: right; white-space: nowrap; }
+  table.items tfoot td { font-weight: 700; }
+  .words { font-weight: 700; }
+  .terms p { margin: .8mm 0; }
+  .sign {
+    margin-top: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 30mm;
+    padding-top: 18mm;
+  }
+  .sign div { border-top: var(--line); padding-top: 1mm; text-align: center; font-weight: 700; }
+  .stamp {
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-14deg);
+    border: 3px solid #b91c1c;
+    color: #b91c1c;
+    padding: 2mm 6mm;
+    font: 900 28pt/1 "Arial Black", Arial, sans-serif;
+    opacity: .5;
+    letter-spacing: 2px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  @page { size: A4; margin: 0; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .toolbar { display: none; }
+    .sheet { box-shadow: none; margin: 0; }
+  }
+  @media screen and (max-width: 820px) { .sheet { zoom: .75; } }
+  @media screen and (max-width: 620px) { .sheet { zoom: .55; } }
+  @media screen and (max-width: 440px) { .sheet { zoom: .4; } }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <a href="{% url 'commercial:pi_detail' pi.pk %}">&larr; Back to PI</a>
+  <button type="button" onclick="window.print()">Print PI</button>
+</div>
+
+<main class="sheet">
+  {% if pi.status == 'cancelled' %}<div class="stamp">CANCELLED</div>{% endif %}
+
+  <header class="letterhead">
+    <h1>{{ COMPANY.company_name|upper }}</h1>
+    {% if COMPANY.tagline %}<p class="tag">{{ COMPANY.tagline }}</p>{% endif %}
+    <p class="addr">{{ COMPANY.document_address|linebreaksbr }}</p>
+    {% if COMPANY.contact_line %}<p class="addr">{{ COMPANY.contact_line }}</p>{% endif %}
+  </header>
+
+  <div class="doc-title">PROFORMA INVOICE</div>
+
+  <section class="parties">
+    <div class="box">
+      <h3>To (Buyer)</h3>
+      <p><strong>{{ pi.buyer.buyer_name }}</strong></p>
+      {% if pi.buyer.address %}<p>{{ pi.buyer.address|linebreaksbr }}</p>{% endif %}
+      {% if pi.buyer.country %}<p>{{ pi.buyer.country }}</p>{% endif %}
+    </div>
+    <div class="box">
+      <div class="meta-row"><span>PI No.</span><span>{{ pi.pi_number }}</span></div>
+      <div class="meta-row"><span>Date</span><span>{{ pi.pi_date|date:"d M Y" }}</span></div>
+      {% if pi.reference_no %}<div class="meta-row"><span>Your Ref.</span><span>{{ pi.reference_no }}</span></div>{% endif %}
+      {% if pi.order %}<div class="meta-row"><span>Our Order</span><span>{{ pi.order.project_number }}</span></div>{% endif %}
+      {% if pi.valid_until %}<div class="meta-row"><span>Valid Until</span><span>{{ pi.valid_until|date:"d M Y" }}</span></div>{% endif %}
+    </div>
+  </section>
+
+  <table class="items">
+    <thead>
+      <tr>
+        <th style="width: 8mm;">SL</th>
+        <th>Description of Goods</th>
+        <th style="width: 26mm;">Quantity</th>
+        <th style="width: 28mm;">Unit Price ({{ pi.currency }})</th>
+        <th style="width: 32mm;">Amount ({{ pi.currency }})</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td class="num">{{ forloop.counter }}</td>
+        <td>{{ item.description }}</td>
+        <td class="num">{{ item.quantity|floatformat:"-2" }} {{ item.unit }}</td>
+        <td class="num">{{ item.unit_price|floatformat:"-4" }}</td>
+        <td class="num">{{ item.amount|floatformat:2 }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="4" style="text-align: right;">Total ({{ pi.currency }})</td>
+        <td class="num">{{ total }}</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <p class="words">In words: {{ total_in_words }}</p>
+
+  <section class="terms">
+    {% if pi.payment_terms %}<p><strong>Payment Terms:</strong> {{ pi.payment_terms }}</p>{% endif %}
+    {% if pi.delivery_date %}<p><strong>Delivery / Shipment:</strong> on or before {{ pi.delivery_date|date:"d M Y" }}</p>{% endif %}
+    {% if pi.remarks %}<p><strong>Remarks:</strong> {{ pi.remarks }}</p>{% endif %}
+  </section>
+
+  <footer class="sign">
+    <div>Accepted by Buyer</div>
+    <div>For {{ COMPANY.company_name }}</div>
+  </footer>
+</main>
+
+</body>
+</html>

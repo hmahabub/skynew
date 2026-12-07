@@ -1,0 +1,133 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} - {{ COMPANY.erp_name }}{% endblock %}
+
+{% block page_title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-xl-10">
+            <div class="stat-card">
+                <div class="alert alert-secondary py-2 small">
+                    {% if kind == 'buyer' %}
+                        A proforma invoice we send to the buyer. Once their LC arrives, pick this PI on the LC and it's marked Accepted.
+                    {% else %}
+                        A proforma invoice a supplier sent us. Payments against it are entered as Costs (or Expense Vouchers) that reference this PI.
+                    {% endif %}
+                    {% if pi %}PI No. <strong>{{ pi.pi_number }}</strong>{% else %}The PI No. is generated on save.{% endif %}
+                </div>
+
+                <form method="post" id="piForm">
+                    {% csrf_token %}
+                    {% for error in form.non_field_errors %}<div class="alert alert-danger py-2">{{ error }}</div>{% endfor %}
+
+                    <div class="row">
+                        {% if kind == 'buyer' %}
+                        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.buyer %}</div>
+                        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.order %}</div>
+                        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.reference_no %}</div>
+                        {% else %}
+                        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.supplier %}</div>
+                        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.reference_no %}</div>
+                        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.order %}</div>
+                        {% endif %}
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3">{% include 'accounts/includes/field.html' with field=form.pi_date %}</div>
+                        <div class="col-md-2">{% include 'accounts/includes/field.html' with field=form.currency %}</div>
+                        <div class="col-md-3">{% include 'accounts/includes/field.html' with field=form.valid_until %}</div>
+                        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.delivery_date %}</div>
+                    </div>
+                    {% include 'accounts/includes/field.html' with field=form.payment_terms %}
+
+                    <h6 class="border-bottom pb-2 mt-2">Items</h6>
+                    {{ formset.management_form }}
+                    {% for error in formset.non_form_errors %}<div class="alert alert-danger py-2">{{ error }}</div>{% endfor %}
+                    <div class="table-responsive" data-no-print>
+                        <table class="table table-sm align-middle" id="itemsTable">
+                            <thead>
+                                <tr>
+                                    <th>Description *</th>
+                                    <th style="width: 120px;">Quantity *</th>
+                                    <th style="width: 90px;">Unit</th>
+                                    <th style="width: 140px;">Unit Price *</th>
+                                    <th style="width: 130px;" class="text-end">Amount</th>
+                                    <th style="width: 50px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="itemRows">
+                                {% for item in formset %}
+                                <tr class="js-item-row">
+                                    <td>{{ item.id }}{{ item.description }}{% for e in item.description.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</td>
+                                    <td>{{ item.quantity }}{% for e in item.quantity.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</td>
+                                    <td>{{ item.unit }}</td>
+                                    <td>{{ item.unit_price }}{% for e in item.unit_price.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</td>
+                                    <td class="text-end js-amount">0.00</td>
+                                    <td>{% if item.instance.pk %}<label class="small text-danger" title="Remove this item">{{ item.DELETE }} <i class="fas fa-trash"></i></label>{% else %}<span class="d-none">{{ item.DELETE }}</span>{% endif %}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="4">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" id="addItem"><i class="fas fa-plus"></i> Add item</button>
+                                        <span class="text-muted small ms-2">Blank rows are ignored.</span>
+                                    </td>
+                                    <td class="text-end"><strong>Total: <span id="grandTotal">0.00</span></strong></td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <template id="emptyItemRow">
+                        <tr class="js-item-row">
+                            <td>{{ formset.empty_form.id }}{{ formset.empty_form.description }}</td>
+                            <td>{{ formset.empty_form.quantity }}</td>
+                            <td>{{ formset.empty_form.unit }}</td>
+                            <td>{{ formset.empty_form.unit_price }}</td>
+                            <td class="text-end js-amount">0.00</td>
+                            <td><span class="d-none">{{ formset.empty_form.DELETE }}</span></td>
+                        </tr>
+                    </template>
+
+                    {% include 'accounts/includes/field.html' with field=form.remarks %}
+
+                    <div class="mt-2 border-top pt-3">
+                        <button type="submit" class="btn btn-gradient"><i class="fas fa-save"></i> Save PI</button>
+                        <a href="{% if pi %}{% url 'commercial:pi_detail' pi.pk %}{% else %}{% url 'commercial:pi_list' %}{% endif %}" class="btn btn-secondary"><i class="fas fa-times"></i> Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var rows = document.getElementById('itemRows');
+    var total = document.getElementById('grandTotal');
+    var totalForms = document.getElementById('id_items-TOTAL_FORMS');
+
+    function recalc() {
+        var sum = 0;
+        rows.querySelectorAll('.js-item-row').forEach(function (row) {
+            var q = parseFloat(row.querySelector('.js-qty').value) || 0;
+            var p = parseFloat(row.querySelector('.js-price').value) || 0;
+            row.querySelector('.js-amount').textContent = (q * p).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            sum += q * p;
+        });
+        total.textContent = sum.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+
+    document.getElementById('addItem').addEventListener('click', function () {
+        var index = parseInt(totalForms.value, 10);
+        var html = document.getElementById('emptyItemRow').innerHTML.replace(/__prefix__/g, index);
+        rows.insertAdjacentHTML('beforeend', html);
+        totalForms.value = index + 1;
+    });
+    rows.addEventListener('input', recalc);
+    recalc();
+});
+</script>
+{% endblock %}

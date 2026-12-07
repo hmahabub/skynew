@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{{ page_title }} - SkyTex ERP{% endblock %}
+{% block title %}{{ page_title }} - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{{ page_title }}{% endblock %}
 
@@ -46,6 +46,7 @@
                         {% endif %}
                         <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.cost_type %}</div>
                         <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.supplier %}</div>
+                        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.supplier_pi %}</div>
                         <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.cost_date %}</div>
                     </div>
 

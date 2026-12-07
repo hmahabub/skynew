@@ -153,7 +153,7 @@ class LCLoanTests(AccountingTestCase):
     def test_lc_page_shows_loans_and_complete_form(self):
         lc = self.make_lc()
         self.take_loan(lc)
-        response = self.client.get(reverse('accounts:lc_detail', args=[lc.pk]))
+        response = self.client.get(reverse('commercial:lc_detail', args=[lc.pk]))
         self.assertContains(response, 'Make Payment')
         self.assertContains(response, 'Complete LC')
 
@@ -477,7 +477,7 @@ class AccountingWithoutMerchandisingTests(AccountingTestCase):
         for name, args in [('accounts_dashboard', []), ('buyers_list', []), ('suppliers_list', []),
                            ('projects_list', []), ('add_project', []), ('edit_project', [order.pk]),
                            ('project_detail', [order.pk]), ('payments_list', []), ('add_payment', []),
-                           ('lc_list', []), ('add_lc', []), ('lc_detail', [lc.pk]), ('add_lc_loan', [lc.pk]),
+                           ('lc_loans', []), ('add_lc_loan', [lc.pk]),
                            ('add_lc_payment', [lc.pk]), ('repay_lc_loan', [loan.pk]),
                            ('costs_list', []), ('add_cost', []), ('add_overall_cost', []),
                            ('voucher_list', []), ('add_voucher', []), ('cashbook', []), ('add_cashbook_entry', []),

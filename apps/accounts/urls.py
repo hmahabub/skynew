@@ -41,9 +41,8 @@ urlpatterns = [
     path('payments/add-lc/', views.add_lc_receipt, name='add_lc_receipt'),
 
     # Letters of Credit
-    path('lc/', views.lc_list, name='lc_list'),
-    path('lc/add/', views.add_lc, name='add_lc'),
-    path('lc/<int:pk>/', views.lc_detail, name='lc_detail'),
+    # LC documents live in the Commercial module; the money side stays here.
+    path('lc/loans/', views.lc_loans, name='lc_loans'),
     path('lc/<int:pk>/payments/add/', views.add_lc_payment, name='add_lc_payment'),
     path('lc/<int:pk>/loans/add/', views.add_lc_loan, name='add_lc_loan'),
     path('lc/<int:pk>/complete/', views.complete_lc, name='complete_lc'),

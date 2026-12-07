@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}Bulk Attendance - SkyTex ERP{% endblock %}
+{% block title %}Bulk Attendance - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}Bulk Attendance Marking{% endblock %}
 
@@ -61,7 +61,7 @@
         transition: background 0.2s;
     }
     #id_employees label:hover {
-        background: rgba(102, 126, 234, 0.1);
+        background: rgba(15, 118, 110, 0.1);
     }
     #id_employees input[type="checkbox"] {
         margin-right: 10px;

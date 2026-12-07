@@ -1,0 +1,123 @@
+{% extends 'base/base.html' %}
+{% load static %}
+{% load money %}
+
+{% block title %}Proforma Invoices - {{ COMPANY.erp_name }}{% endblock %}
+
+{% block page_title %}Proforma Invoices{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="page-header">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h5 class="mb-1">Proforma Invoices</h5>
+                <p class="text-muted small mb-0">Buyer PIs we issue before the LC arrives, and supplier PIs we receive before buying.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'commercial:add_pi' 'buyer' %}" class="btn btn-gradient"><i class="fas fa-plus"></i> New Buyer PI</a>
+                <a href="{% url 'commercial:add_pi' 'supplier' %}" class="btn btn-outline-primary"><i class="fas fa-plus"></i> New Supplier PI</a>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item"><a class="nav-link {% if not current_kind %}active{% endif %}" href="?status={{ current_status }}&from={{ date_from }}&to={{ date_to }}">All PIs</a></li>
+        <li class="nav-item"><a class="nav-link {% if current_kind == 'buyer' %}active{% endif %}" href="?kind=buyer&status={{ current_status }}&from={{ date_from }}&to={{ date_to }}">Buyer PIs</a></li>
+        <li class="nav-item"><a class="nav-link {% if current_kind == 'supplier' %}active{% endif %}" href="?kind=supplier&status={{ current_status }}&from={{ date_from }}&to={{ date_to }}">Supplier PIs</a></li>
+    </ul>
+
+    <div class="filter-section">
+        <form method="get" class="row g-3">
+            <input type="hidden" name="kind" value="{{ current_kind }}">
+            <div class="col-md-2">
+                <label class="form-label small">Status</label>
+                <select name="status" class="form-select">
+                    <option value="">All</option>
+                    {% for code, label in statuses %}
+                    <option value="{{ code }}" {% if current_status == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if current_kind != 'supplier' %}
+            <div class="col-md-3">
+                <label class="form-label small">Buyer</label>
+                <select name="buyer" class="form-select">
+                    <option value="">All Buyers</option>
+                    {% for b in buyers %}
+                    <option value="{{ b.pk }}" {% if current_buyer == b.pk|stringformat:'s' %}selected{% endif %}>{{ b.buyer_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            {% if current_kind != 'buyer' %}
+            <div class="col-md-3">
+                <label class="form-label small">Supplier</label>
+                <select name="supplier" class="form-select">
+                    <option value="">All Suppliers</option>
+                    {% for s in suppliers %}
+                    <option value="{{ s.pk }}" {% if current_supplier == s.pk|stringformat:'s' %}selected{% endif %}>{{ s.supplier_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="col-md-2">
+                <label class="form-label small">From</label>
+                <input type="date" name="from" class="form-control" value="{{ date_from }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">To</label>
+                <input type="date" name="to" class="form-control" value="{{ date_to }}">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100"><i class="fas fa-filter"></i> Filter</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="stat-card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>PI No.</th>
+                        <th>Type</th>
+                        <th>Date</th>
+                        <th>Buyer / Supplier</th>
+                        <th>Their Ref.</th>
+                        <th>Order</th>
+                        <th class="text-end">Value</th>
+                        <th>LC / Paid</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for pi in pis %}
+                    <tr>
+                        <td><a href="{% url 'commercial:pi_detail' pi.pk %}"><strong>{{ pi.pi_number }}</strong></a></td>
+                        <td><span class="badge {% if pi.kind == 'buyer' %}bg-primary{% else %}bg-secondary{% endif %}">{{ pi.get_kind_display }}</span></td>
+                        <td>{{ pi.pi_date }}</td>
+                        <td>{{ pi.party_name }}</td>
+                        <td>{{ pi.reference_no|default:"-" }}</td>
+                        <td>{{ pi.order.project_number|default:"-" }}</td>
+                        <td class="text-end"><strong>{% if pi.currency == 'USD' %}{{ pi.total|usd }}{% else %}{{ pi.total|bdt }}{% endif %}</strong></td>
+                        <td>
+                            {% if pi.kind == 'buyer' %}
+                                {% if pi.lc %}<a href="{% url 'commercial:lc_detail' pi.lc.pk %}">{{ pi.lc.lc_number }}</a>{% else %}<span class="text-muted">No LC yet</span>{% endif %}
+                            {% else %}
+                                {% with paid=pi.paid_bdt %}{% if paid %}{{ paid|bdt }}{% else %}<span class="text-muted">Nothing paid</span>{% endif %}{% endwith %}
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-{% if pi.status == 'accepted' %}success{% elif pi.status == 'cancelled' %}danger{% else %}warning text-dark{% endif %}">{{ pi.get_status_display }}</span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9" class="text-center text-muted py-4">No proforma invoices yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

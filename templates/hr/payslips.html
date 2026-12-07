@@ -1,0 +1,80 @@
+{% load money %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payslips – {{ period_label }} – {{ COMPANY.company_name }}</title>
+<style>
+    @page { size: A5 landscape; margin: 8mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; margin: 0; background: #eee; }
+    .toolbar { padding: 10px; text-align: center; background: #fff; border-bottom: 1px solid #ccc; }
+    .toolbar button { padding: 6px 16px; font-size: 13px; cursor: pointer; }
+    .slip { background: #fff; width: 194mm; margin: 10px auto; padding: 8mm; border: 1px solid #ccc; page-break-after: always; }
+    .slip:last-child { page-break-after: auto; }
+    .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0f766e; padding-bottom: 4px; margin-bottom: 6px; }
+    .head h1 { font-size: 16px; margin: 0; }
+    .head .title { font-size: 13px; font-weight: bold; color: #0f766e; text-align: right; }
+    .info { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; margin-bottom: 6px; }
+    .info span { color: #555; display: inline-block; min-width: 80px; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #bbb; padding: 3px 5px; }
+    th { background: #f0f7f6; text-align: left; }
+    td.n { text-align: right; white-space: nowrap; }
+    tr.total td { font-weight: bold; background: #f7f7f7; }
+    .net { margin-top: 6px; padding: 5px 8px; border: 2px solid #0f766e; display: flex; justify-content: space-between; font-size: 13px; font-weight: bold; }
+    .sign { display: flex; justify-content: space-between; margin-top: 22px; }
+    .sign div { border-top: 1px solid #333; width: 40mm; text-align: center; padding-top: 2px; }
+    @media print { body { background: #fff; } .toolbar { display: none; } .slip { margin: 0; border: none; width: auto; padding: 0; } }
+</style>
+</head>
+<body>
+<div class="toolbar"><button onclick="window.print()">Print</button> &nbsp; {{ payrolls|length }} payslip{{ payrolls|length|pluralize }} &middot; {{ period_label }}</div>
+{% for p in payrolls %}
+<div class="slip">
+    <div class="head">
+        <div><h1>{{ COMPANY.company_name }}</h1><div style="font-size:9px;color:#555">{{ COMPANY.factory_address_lines|join:", " }}</div></div>
+        <div class="title">PAYSLIP<br><small style="color:#333;font-weight:normal">{{ period_label }}</small></div>
+    </div>
+    <div class="info">
+        <div><span>Employee</span> <strong>{{ p.employee.full_name }}</strong></div>
+        <div><span>Employee ID</span> {{ p.employee.employee_id }}</div>
+        <div><span>Department</span> {{ p.employee.department.name|default:"-" }}</div>
+        <div><span>Designation</span> {{ p.employee.designation.name|default:"-" }}</div>
+        <div><span>Days</span> Present {{ p.days_present }} &middot; Absent {{ p.days_absent }} &middot; Late {{ p.days_late }} (of {{ p.total_working_days }})</div>
+        <div><span>Overtime</span> {{ p.total_overtime_hours|floatformat:"-1" }} hrs</div>
+    </div>
+    <div class="cols">
+        <table>
+            <tr><th colspan="2">Earnings</th></tr>
+            <tr><td>Basic pay</td><td class="n">{{ p.basic_pay|bdt }}</td></tr>
+            <tr><td>House rent</td><td class="n">{{ p.house_rent|bdt }}</td></tr>
+            <tr><td>Medical</td><td class="n">{{ p.medical_allowance|bdt }}</td></tr>
+            <tr><td>Transport</td><td class="n">{{ p.transport_allowance|bdt }}</td></tr>
+            {% if p.piece_rate_earnings %}<tr><td>Piece rate</td><td class="n">{{ p.piece_rate_earnings|bdt }}</td></tr>{% endif %}
+            <tr><td>Overtime</td><td class="n">{{ p.overtime_amount|bdt }}</td></tr>
+            {% if p.bonus %}<tr><td>Bonus</td><td class="n">{{ p.bonus|bdt }}</td></tr>{% endif %}
+            {% if p.incentives %}<tr><td>Incentives</td><td class="n">{{ p.incentives|bdt }}</td></tr>{% endif %}
+            {% if p.other_earnings %}<tr><td>Other</td><td class="n">{{ p.other_earnings|bdt }}</td></tr>{% endif %}
+            <tr class="total"><td>Total earnings</td><td class="n">{{ p.total_earnings|bdt }}</td></tr>
+        </table>
+        <table>
+            <tr><th colspan="2">Deductions</th></tr>
+            {% if p.absence_deduction %}<tr><td>Absence</td><td class="n">{{ p.absence_deduction|bdt }}</td></tr>{% endif %}
+            {% if p.late_deduction %}<tr><td>Late</td><td class="n">{{ p.late_deduction|bdt }}</td></tr>{% endif %}
+            {% if p.pf_deduction %}<tr><td>Provident fund</td><td class="n">{{ p.pf_deduction|bdt }}</td></tr>{% endif %}
+            {% if p.tax_deduction %}<tr><td>Tax</td><td class="n">{{ p.tax_deduction|bdt }}</td></tr>{% endif %}
+            {% if p.advance_deduction %}<tr><td>Advance</td><td class="n">{{ p.advance_deduction|bdt }}</td></tr>{% endif %}
+            {% if p.loan_installment %}<tr><td>Loan installment</td><td class="n">{{ p.loan_installment|bdt }}</td></tr>{% endif %}
+            {% if p.other_deductions %}<tr><td>Other</td><td class="n">{{ p.other_deductions|bdt }}</td></tr>{% endif %}
+            {% if not p.total_deductions %}<tr><td colspan="2" style="color:#777">No deductions</td></tr>{% endif %}
+            <tr class="total"><td>Total deductions</td><td class="n">{{ p.total_deductions|bdt }}</td></tr>
+        </table>
+    </div>
+    <div class="net"><span>NET PAYABLE</span><span>{{ p.net_payable|bdt }}</span></div>
+    <div style="margin-top:3px;color:#555">Status: {{ p.get_status_display }}{% if p.payment_date %} &middot; paid {{ p.payment_date|date:"d M Y" }}{% if p.payment_method %} by {{ p.get_payment_method_display }}{% endif %}{% endif %}</div>
+    <div class="sign"><div>Employee signature</div><div>Prepared by</div><div>Authorised by</div></div>
+</div>
+{% endfor %}
+</body>
+</html>

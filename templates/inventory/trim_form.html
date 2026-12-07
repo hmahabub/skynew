@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if trim %}Edit{% else %}Add{% endif %} Trim - SkyTex ERP{% endblock %}
+{% block title %}{% if trim %}Edit{% else %}Add{% endif %} Trim - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if trim %}Edit{% else %}Add{% endif %} Trim{% endblock %}
 

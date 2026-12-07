@@ -1,0 +1,50 @@
+{% extends 'base/base.html' %}
+
+{% block title %}Company Settings - {{ COMPANY.erp_name }}{% endblock %}
+
+{% block page_title %}Company Settings{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="page-header">
+        <h5 class="mb-1">Company Settings</h5>
+        <p class="text-muted small mb-0">The name and addresses here appear on every page, the login screen and all printouts &mdash; Proforma Invoices, vouchers, payslips, table prints and PDF reports.</p>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <form method="post" class="stat-card">
+                {% csrf_token %}
+                <h6 class="text-muted text-uppercase small mb-3">Company</h6>
+                {% include 'accounts/includes/field.html' with field=form.company_name %}
+                {% include 'accounts/includes/field.html' with field=form.tagline %}
+                <div class="row">
+                    <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.factory_address %}</div>
+                    <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.office_address %}</div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.phone %}</div>
+                    <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.email %}</div>
+                </div>
+                <h6 class="text-muted text-uppercase small mb-3 mt-2">Software</h6>
+                {% include 'accounts/includes/field.html' with field=form.erp_name %}
+                <div class="border-top pt-3 mt-2">
+                    <button type="submit" class="btn btn-gradient"><i class="fas fa-save"></i> Save</button>
+                </div>
+            </form>
+        </div>
+        <div class="col-lg-5">
+            <div class="stat-card">
+                <h6 class="text-muted text-uppercase small mb-3">Letterhead preview</h6>
+                <div class="border rounded p-3 text-center bg-white text-dark">
+                    <div class="fw-bold fs-5">{{ COMPANY.company_name|upper }}</div>
+                    {% if COMPANY.tagline %}<div class="small">{{ COMPANY.tagline }}</div>{% endif %}
+                    <div class="small text-muted">{{ COMPANY.document_address|linebreaksbr }}</div>
+                    {% if COMPANY.contact_line %}<div class="small text-muted">{{ COMPANY.contact_line }}</div>{% endif %}
+                </div>
+                <p class="small text-muted mt-2 mb-0">As printed on PIs and vouchers. Payslips, table prints and PDF reports use the factory address.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

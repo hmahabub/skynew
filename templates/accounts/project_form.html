@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if project %}Edit{% else %}Add{% endif %} Project - SkyTex ERP{% endblock %}
+{% block title %}{% if project %}Edit{% else %}Add{% endif %} Project - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if project %}Edit{% else %}Add New{% endif %} Project{% endblock %}
 

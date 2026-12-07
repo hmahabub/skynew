@@ -29,6 +29,9 @@ urlpatterns = [
     path('payroll/generate/', views.generate_payroll, name='generate_payroll'),
     path('payroll/template/', views.download_payroll_template, name='download_payroll_template'),
     path('payroll/upload/', views.upload_payroll_excel, name='upload_payroll_excel'),
+    path('payroll/approve/', views.approve_payroll_month, name='approve_payroll_month'),
+    path('payroll/pay/', views.pay_payroll_month, name='pay_payroll_month'),
+    path('payroll/payslips/', views.payslips, name='payslips'),
     
     # Production Tracking
     path('production/', views.production_tracking, name='production_tracking'),
@@ -36,6 +39,8 @@ urlpatterns = [
     # Department Management
     path('departments/', views.department_list, name='department_list'),
     path('departments/add/', views.add_department, name='add_department'),
+    path('departments/<int:pk>/edit/', views.edit_department, name='edit_department'),
+    path('departments/<int:pk>/delete/', views.delete_department, name='delete_department'),
 
      # Designation URLs
     path('designations/', views.designation_list, name='designation_list'),

@@ -1,0 +1,79 @@
+{% extends 'base/base.html' %}
+{% load static %}
+{% load money %}
+
+{% block title %}LC Loans - {{ COMPANY.erp_name }}{% endblock %}
+
+{% block page_title %}LC Loans{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="page-header">
+        <h5 class="mb-1">LC Loans</h5>
+        <p class="text-muted small mb-0">Loans taken against export LCs (BDT). Take a new loan from the LC's page under Commercial &rarr; Letters of Credit.</p>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="stat-card text-center">
+                <div class="text-muted small">Loans shown</div>
+                <div class="h3 mb-0">{{ total_taken|bdt }}</div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="stat-card text-center">
+                <div class="text-muted small">Still owed (incl. interest &amp; charges)</div>
+                <div class="h3 mb-0 {% if total_outstanding > 0 %}text-danger{% endif %}">{{ total_outstanding|bdt }}</div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item"><a class="nav-link {% if current_show == 'open' %}active{% endif %}" href="?show=open">Still Owed</a></li>
+        <li class="nav-item"><a class="nav-link {% if current_show == 'settled' %}active{% endif %}" href="?show=settled">Settled</a></li>
+        <li class="nav-item"><a class="nav-link {% if current_show == 'all' %}active{% endif %}" href="?show=all">All</a></li>
+    </ul>
+
+    <div class="stat-card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Taken</th>
+                        <th>LC</th>
+                        <th>Buyer</th>
+                        <th>Bank</th>
+                        <th class="text-end">Loan</th>
+                        <th class="text-end">Due (incl. charges)</th>
+                        <th class="text-end">Repaid</th>
+                        <th class="text-end">Owed</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in loans %}
+                    <tr>
+                        <td>{{ loan.loan_date }}</td>
+                        <td><a href="{% url 'commercial:lc_detail' loan.lc.pk %}">{{ loan.lc.lc_number }}</a>
+                            <span class="badge bg-light text-dark">{{ loan.lc.get_status_display }}</span></td>
+                        <td>{{ loan.lc.project.buyer.buyer_name }}</td>
+                        <td>{{ loan.bank_name|default:"-" }}</td>
+                        <td class="text-end">{{ loan.loan_amount|bdt }}</td>
+                        <td class="text-end">{{ loan.total_due|bdt }}</td>
+                        <td class="text-end">{{ loan.repaid_amount|bdt }}</td>
+                        <td class="text-end"><strong class="{% if loan.is_settled %}text-success{% else %}text-danger{% endif %}">{{ loan.outstanding|bdt }}</strong></td>
+                        <td>
+                            {% if not loan.is_settled %}
+                            <a href="{% url 'accounts:repay_lc_loan' loan.pk %}" class="btn btn-sm btn-outline-success" title="Make Payment"><i class="fas fa-money-bill-wave"></i></a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9" class="text-center text-muted py-4">No loans here.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

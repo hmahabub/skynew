@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'apps.hr',
     'apps.accounts',
+    'apps.commercial',
     'apps.inventory',
     'apps.dashboard',
 ]
@@ -53,6 +54,8 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'apps.accounts.context_processors.merchandising',
+                'apps.commercial.context_processors.commercial',
+                'apps.dashboard.context_processors.company',
             ],
         },
     },

@@ -2,7 +2,7 @@
 {% load static %}
 {% load money %}
 
-{% block title %}Accounts Dashboard - SkyTex ERP{% endblock %}
+{% block title %}Accounts Dashboard - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}Accounts Dashboard{% endblock %}
 
@@ -116,7 +116,7 @@
                     <a href="{% url 'accounts:cashbook' %}" class="btn btn-outline-secondary btn-sm">
                         <i class="fas fa-book-open"></i> Cash Book
                     </a>
-                    <a href="{% url 'accounts:add_lc' %}" class="btn btn-outline-primary btn-sm">
+                    <a href="{% url 'commercial:add_lc' %}" class="btn btn-outline-primary btn-sm">
                         <i class="fas fa-file-contract"></i> Add LC
                     </a>
                 </div>
@@ -210,7 +210,7 @@
             datasets: [{
                 label: 'Received ($)',
                 data: {{ monthly_sales_data|safe }},
-                backgroundColor: '#667eea',
+                backgroundColor: '#0f766e',
                 borderRadius: 10
             }]
         },

@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if finished_goods %}Edit{% else %}Add{% endif %} Finished Goods - SkyTex ERP{% endblock %}
+{% block title %}{% if finished_goods %}Edit{% else %}Add{% endif %} Finished Goods - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if finished_goods %}Edit{% else %}Add{% endif %} Finished Goods{% endblock %}
 

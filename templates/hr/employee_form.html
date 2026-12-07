@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if employee %}Edit{% else %}Add{% endif %} Employee - SkyTex ERP{% endblock %}
+{% block title %}{% if employee %}Edit{% else %}Add{% endif %} Employee - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if employee %}Edit{% else %}Add{% endif %} Employee{% endblock %}
 
@@ -369,7 +369,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #667eea, #764ba2);
+        background: linear-gradient(135deg, #0f766e, #0e7490);
         color: #fff;
         font-size: 15px;
     }
@@ -434,7 +434,7 @@
         gap: 5px;
         font-size: 11.5px;
         font-weight: 400;
-        color: #667eea;
+        color: #0f766e;
     }
     .emp-check input { margin: 0; }
 
@@ -461,8 +461,8 @@
     .emp-section select:focus,
     .emp-section textarea:focus {
         outline: none;
-        border-color: #667eea;
-        box-shadow: 0 0 0 3px rgba(102,126,234,0.12);
+        border-color: #0f766e;
+        box-shadow: 0 0 0 3px rgba(15, 118, 110,0.12);
     }
     .emp-section textarea { resize: vertical; min-height: 70px; }
 
@@ -511,7 +511,7 @@
         color: #4a5568;
         cursor: pointer;
     }
-    .emp-toggle input { width: 17px; height: 17px; accent-color: #667eea; cursor: pointer; }
+    .emp-toggle input { width: 17px; height: 17px; accent-color: #0f766e; cursor: pointer; }
 
     /* Sticky action bar */
     .emp-actions {

@@ -1,7 +1,7 @@
 {% extends 'base/base.html' %}
 {% load static %}
 
-{% block title %}{% if bank %}Edit{% else %}Add{% endif %} Bank Account - SkyTex ERP{% endblock %}
+{% block title %}{% if bank %}Edit{% else %}Add{% endif %} Bank Account - {{ COMPANY.erp_name }}{% endblock %}
 
 {% block page_title %}{% if bank %}Edit{% else %}Add{% endif %} Bank Account{% endblock %}
 
