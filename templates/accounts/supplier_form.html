@@ -27,8 +27,9 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label class="form-label">Supplier Code *</label>
-                                {{ form.supplier_code }}
+                                <label class="form-label">Supplier Code</label>
+                                <input type="text" class="form-control" readonly
+                                       value="{% firstof form.instance.supplier_code 'Given automatically on save (S-00001)' %}">
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -44,12 +45,6 @@
                             <div class="mb-3">
                                 <label class="form-label">Supplier Type *</label>
                                 {{ form.supplier_type }}
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Credit Days</label>
-                                {{ form.credit_days }}
                             </div>
                         </div>
                     </div>

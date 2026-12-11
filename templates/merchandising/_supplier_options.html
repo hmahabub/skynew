@@ -1,0 +1,2 @@
+{# <option>s for a supplier <select>: pass `selected` (a supplier id or None). #}
+<option value="">- Supplier -</option>{% for s in supplier_list %}<option value="{{ s.pk }}" {% if s.pk == selected %}selected{% endif %}>{{ s.supplier_name }} ({{ s.supplier_code }}){% if not s.is_active %} - inactive{% endif %}</option>{% endfor %}

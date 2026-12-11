@@ -14,26 +14,22 @@ from decimal import Decimal
 class BuyerForm(forms.ModelForm):
     class Meta:
         model = Buyer
-        fields = ['buyer_code', 'buyer_name', 'country', 'email', 'phone',
-                 'address', 'credit_limit', 'credit_days']
+        fields = ['buyer_name', 'country', 'email', 'phone',
+                 'address']
         widgets = {
-            'buyer_code': forms.TextInput(attrs={'class': 'form-control'}),
             'buyer_name': forms.TextInput(attrs={'class': 'form-control'}),
             'country': forms.TextInput(attrs={'class': 'form-control'}),
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
             'phone': forms.TextInput(attrs={'class': 'form-control'}),
             'address': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
-            'credit_limit': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'credit_days': forms.NumberInput(attrs={'class': 'form-control'}),
         }
 
 class SupplierForm(forms.ModelForm):
     class Meta:
         model = Supplier
-        fields = ['supplier_code', 'supplier_name', 'supplier_type', 'email',
-                 'phone', 'address', 'bank_name', 'bank_account', 'credit_days']
+        fields = ['supplier_name', 'supplier_type', 'email',
+                 'phone', 'address', 'bank_name', 'bank_account']
         widgets = {
-            'supplier_code': forms.TextInput(attrs={'class': 'form-control'}),
             'supplier_name': forms.TextInput(attrs={'class': 'form-control'}),
             'supplier_type': forms.Select(attrs={'class': 'form-select'}),
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
@@ -41,7 +37,6 @@ class SupplierForm(forms.ModelForm):
             'address': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'bank_name': forms.TextInput(attrs={'class': 'form-control'}),
             'bank_account': forms.TextInput(attrs={'class': 'form-control'}),
-            'credit_days': forms.NumberInput(attrs={'class': 'form-control'}),
         }
 
 class ProjectForm(forms.ModelForm):
@@ -89,6 +84,14 @@ class OrderForm(forms.ModelForm):
             'status': forms.Select(attrs={'class': 'form-select'}),
             'remarks': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Once Merchandising has styles on the order, quantity and value come from them.
+        if self.instance.pk and self.instance.style_lines.exists():
+            for name in ('order_quantity', 'total_value'):
+                self.fields[name].disabled = True
+                self.fields[name].help_text = 'Set by the styles in Merchandising.'
 
     def clean_order_quantity(self):
         quantity = self.cleaned_data['order_quantity']

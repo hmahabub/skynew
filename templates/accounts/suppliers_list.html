@@ -53,8 +53,6 @@
                         <th>Type</th>
                         <th>Email</th>
                         <th>Phone</th>
-                        <th>Outstanding</th>
-                        <th>Credit Days</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
@@ -72,12 +70,6 @@
                         <td>{{ supplier.email }}</td>
                         <td>{{ supplier.phone }}</td>
                         <td>
-                            <span class="{% if supplier.outstanding_balance > 0 %}text-danger{% else %}text-success{% endif %}">
-                                {{ supplier.outstanding_balance|bdt }}
-                            </span>
-                        </td>
-                        <td>{{ supplier.credit_days }} days</td>
-                        <td>
                             {% if supplier.is_active %}
                                 <span class="badge bg-success">Active</span>
                             {% else %}
@@ -94,7 +86,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="9" class="text-center py-4">
+                        <td colspan="7" class="text-center py-4">
                             <i class="fas fa-truck fa-3x text-muted mb-3 d-block"></i>
                             <p class="text-muted">No suppliers found</p>
                             <a href="{% url 'accounts:add_supplier' %}" class="btn btn-gradient btn-sm">

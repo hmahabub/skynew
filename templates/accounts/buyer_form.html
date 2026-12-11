@@ -27,8 +27,9 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label class="form-label">Buyer Code *</label>
-                                {{ form.buyer_code }}
+                                <label class="form-label">Buyer Code</label>
+                                <input type="text" class="form-control" readonly
+                                       value="{% firstof form.instance.buyer_code 'Given automatically on save (B-00001)' %}">
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -59,21 +60,6 @@
                             <div class="mb-3">
                                 <label class="form-label">Phone *</label>
                                 {{ form.phone }}
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Credit Days</label>
-                                {{ form.credit_days }}
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Credit Limit</label>
-                                {{ form.credit_limit }}
                             </div>
                         </div>
                     </div>

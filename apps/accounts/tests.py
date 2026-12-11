@@ -583,3 +583,43 @@ class VoucherPrintTests(AccountingTestCase):
         voucher = self.make_voucher(self.admin)
         response = self.client.get(reverse('accounts:voucher_list'))
         self.assertContains(response, reverse('accounts:print_voucher', args=[voucher.pk]))
+
+
+class BuyerCodeTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser('codeadmin', 'a@example.com', 'x-test-pass-9')
+        self.client.force_login(self.admin)
+
+    def test_new_buyers_get_sequential_codes(self):
+        first = Buyer.objects.create(buyer_name='Alpha', country='UK', email='', phone='', address='')
+        self.client.post(reverse('accounts:add_buyer'), {
+            'buyer_name': 'Beta', 'country': 'DE', 'email': 'b@example.com', 'phone': '1', 'address': 'x',
+            })
+        second = Buyer.objects.get(buyer_name='Beta')
+        self.assertEqual(first.buyer_code, f'B-{first.pk:05d}')
+        self.assertEqual(second.buyer_code, f'B-{second.pk:05d}')
+
+    def test_code_is_kept_on_edit(self):
+        buyer = Buyer.objects.create(buyer_name='Gamma', country='UK', email='', phone='', address='')
+        code = buyer.buyer_code
+        self.client.post(reverse('accounts:edit_buyer', args=[buyer.pk]), {
+            'buyer_name': 'Gamma Ltd', 'country': 'UK', 'email': 'g@example.com', 'phone': '1', 'address': 'x',
+            'buyer_code': 'HACK'})
+        buyer.refresh_from_db()
+        self.assertEqual((buyer.buyer_name, buyer.buyer_code), ('Gamma Ltd', code))
+
+
+class SupplierCodeTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_superuser('supadmin', 's@example.com', 'x-test-pass-8'))
+
+    def test_new_suppliers_get_codes_and_keep_them(self):
+        self.client.post(reverse('accounts:add_supplier'), {
+            'supplier_name': 'Padma Mills', 'supplier_type': Supplier._meta.get_field('supplier_type').choices[0][0],
+            'email': 'p@example.com', 'phone': '1', 'address': 'x'})
+        supplier = Supplier.objects.get(supplier_name='Padma Mills')
+        self.assertEqual(supplier.supplier_code, f'S-{supplier.pk:05d}')
+        supplier.supplier_name = 'Padma Mills Ltd'
+        supplier.save()
+        supplier.refresh_from_db()
+        self.assertEqual(supplier.supplier_code, f'S-{supplier.pk:05d}')

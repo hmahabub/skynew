@@ -1,0 +1,206 @@
+<style>
+    .merch-meta { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; font-size: .85rem; color: rgba(255,255,255,.9); margin-top: .25rem; }
+    .merch-meta i { opacity: .8; margin-right: .25rem; }
+    .status-dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .35rem; }
+    .status-dot.red { background: #dc3545; } .status-dot.amber { background: #f0ad4e; } .status-dot.green { background: #198754; }
+
+    /* Workflow stepper */
+    .stepper { display: flex; flex-wrap: wrap; gap: .4rem; background: #fff; border-radius: .6rem; padding: .4rem; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .stepper .step { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .85rem; border-radius: .45rem; color: #334; text-decoration: none; font-weight: 600; font-size: .9rem; }
+    .stepper .step b { display: inline-flex; align-items: center; justify-content: center; width: 1.55rem; height: 1.55rem; border-radius: 50%; background: #e9eef3; font-size: .78rem; }
+    .stepper a.step:hover { background: #f0f5f5; }
+    .stepper .step.done b { background: var(--brand-start); color: #fff; }
+    .stepper .step.now { background: var(--brand-gradient); color: #fff; }
+    .stepper .step.now b { background: #fff; color: var(--brand-start); }
+    .stepper .step.locked { color: #a9b2be; cursor: not-allowed; }
+    .stepper .step.locked b { background: #f1f3f6; }
+    .stepper .step .admin-tag { font-size: .62rem; font-weight: 700; background: rgba(0,0,0,.08); padding: .05rem .3rem; border-radius: .25rem; }
+    .continue-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; background: #fff; border-radius: .6rem; padding: .75rem 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+
+    .line-pills { background: #fff; border-radius: .6rem; padding: .3rem .5rem; display: inline-flex; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .line-pills .nav-link { padding: .3rem .8rem; font-size: .85rem; color: #334; }
+    .line-pills .nav-link.disabled { color: #889; }
+    .line-pills .nav-link.active { background: var(--brand-start); color: #fff; }
+
+    /* Assortment grid */
+    .size-grid-table th { background: #f3f7f7; font-size: .8rem; white-space: nowrap; }
+    .size-grid-input { width: 78px; margin: auto; }
+    .size-grid-table .row-total, .size-grid-table .col-total, .size-grid-table .grand-total { font-weight: 700; }
+    .size-grid-table tfoot th { background: var(--brand-accent); color: #fff !important; }
+
+    /* BOM / costing sheet: spreadsheet look */
+    .sheet { font-size: .8rem; border-collapse: collapse; width: 100%; }
+    .sheet > :not(caption) > * > * { padding: 0; border: 1px solid #d5dbe3; vertical-align: middle; }
+    .sheet thead th { background: #f3f7f7; padding: .4rem .35rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .02em; color: #456; white-space: nowrap; }
+    .sheet td.ro, .sheet td.item-name { padding: .25rem .4rem; }
+    .sheet input, .sheet select, .sheet textarea { width: 100%; border: 0; background: transparent; padding: .3rem .4rem; font-size: .8rem; outline: none; resize: none; }
+    .sheet textarea { overflow: hidden; line-height: 1.3; display: block; }
+    .sheet input:focus, .sheet select:focus, .sheet textarea:focus { box-shadow: inset 0 0 0 2px var(--brand-start); background: #fff; }
+    .sheet tbody tr:hover td { background-color: #f6fafa; }
+    .sheet tr.item-first > td { border-top: 2px solid #9fb8b8; }
+    .sheet .item-cell { background: #fbfcfd; }
+    .sheet .c-sl { width: 34px; } .sheet .c-type { width: 92px; } .sheet .c-item { min-width: 180px; }
+    .sheet .c-place { width: 110px; } .sheet .c-alloc { width: 105px; } .sheet .c-body { width: 90px; }
+    .sheet .c-combo { width: 115px; } .sheet .c-spec { width: 100px; } .sheet .c-qty, .sheet .c-cons, .sheet .c-req { width: 86px; }
+    .sheet .c-unit { width: 60px; } .sheet .c-sup { width: 180px; } .sheet .c-price { width: 90px; } .sheet .c-x { width: 34px; }
+    .sheet tfoot td { background: #eef7f6; border-top: 2px solid var(--brand-start); }
+    .sheet tfoot tr.fw-bold td { padding: .35rem .4rem; background: #f3f7f7; }
+    .sheet .js-qty.overridden { color: #b45309; font-weight: 600; }
+    .size-tag { display: inline-block; background: #e6f4f1; color: var(--brand-accent); border-radius: .25rem; font-size: .7rem; font-weight: 700; padding: 0 .3rem; margin-left: .3rem; }
+    .is-missing { background: #fff4f2 !important; }
+    .chip { display: inline-block; background: #eef5f4; border-radius: 1rem; padding: .15rem .6rem; font-size: .78rem; }
+    .chip-size { background: #f3f0ff; } .chip-total { background: var(--brand-start); color: #fff; }
+
+    /* Supplier POs */
+    .po-lines th { font-size: .72rem; text-transform: uppercase; color: #667; background: #f7f9fb; }
+    .approval-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem 1rem; font-size: .85rem; border-bottom: 1px solid #eee; }
+    .approval-pending { background: #fff7e6; } .approval-pending i { color: #f0ad4e; }
+    .approval-approved { background: #eaf7ef; } .approval-approved i { color: #198754; }
+    .approval-rejected { background: #fdecec; } .approval-rejected i { color: #dc3545; }
+    .po-status-draft { background: #8a94a3; } .po-status-issued { background: var(--brand-start); }
+    .po-status-closed { background: #198754; } .po-status-cancelled { background: #dc3545; }
+    .type-badge { background: #e9eef3; color: #345; }
+
+    fieldset.order-workspace:disabled .sheet input, fieldset.order-workspace:disabled .sheet select,
+    fieldset.order-workspace:disabled .sheet textarea { color: inherit; background: transparent; }
+</style>
+<script>
+(function () {
+    'use strict';
+    var fmt = function (n, places) {
+        return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places });
+    };
+    var val = function (el) { var v = parseFloat(el && el.value); return isNaN(v) ? 0 : v; };
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.addEventListener('click', function (e) {
+            var el = e.target.closest('[data-confirm]');
+            if (el && !confirm(el.getAttribute('data-confirm'))) e.preventDefault();
+        });
+        document.querySelectorAll('tr.clickable').forEach(function (tr) {
+            tr.addEventListener('click', function (e) {
+                if (!e.target.closest('a, button, input')) window.location = tr.dataset.href;
+            });
+        });
+        document.querySelectorAll('.check-all').forEach(function (box) {
+            box.addEventListener('change', function () {
+                box.closest('table').querySelectorAll('tbody input[name="line"]').forEach(function (c) { c.checked = box.checked; });
+            });
+        });
+        initAssortment();
+        initBom();
+        initCosting();
+    });
+
+    // ---- Assortment grid ----
+    function initAssortment() {
+        var table = document.getElementById('assortTable');
+        if (!table) return;
+        var tbody = table.tBodies[0];
+        var tpl = document.getElementById('assortRowTpl');
+        var next = tbody.rows.length;
+        function addRow() {
+            tbody.insertAdjacentHTML('beforeend', tpl.innerHTML.replace(/__N__/g, String(next++)));
+            return tbody.rows[tbody.rows.length - 1];
+        }
+        function recalc() {
+            var cols = table.querySelectorAll('tfoot .col-total');
+            var colSums = Array(cols.length).fill(0), grand = 0;
+            Array.prototype.forEach.call(tbody.rows, function (tr) {
+                var sum = 0;
+                tr.querySelectorAll('.size-grid-input').forEach(function (inp, j) { var v = val(inp); sum += v; colSums[j] += v; });
+                tr.querySelector('.row-total').textContent = fmt(sum, 0);
+                grand += sum;
+            });
+            cols.forEach(function (th, j) { th.textContent = fmt(colSums[j], 0); });
+            table.querySelector('.grand-total').textContent = fmt(grand, 0);
+            var lineQty = parseInt(table.dataset.lineQty, 10), diff = grand - lineQty;
+            var check = document.getElementById('assortCheck');
+            check.className = 'small fw-semibold ' + (diff === 0 ? 'text-success' : 'text-danger');
+            check.innerHTML = diff === 0
+                ? '<i class="fas fa-check-circle"></i> Matches the style quantity ' + fmt(lineQty, 0)
+                : '<i class="fas fa-exclamation-triangle"></i> ' + fmt(grand, 0) + ' of ' + fmt(lineQty, 0) + ' pcs (' + (diff > 0 ? '+' : '') + fmt(diff, 0) + ')';
+        }
+        function relabel() {
+            var checked = document.querySelector('input[name="size_type"]:checked');
+            if (!checked) return;
+            var labels = table.dataset[checked.value].split(',');
+            table.querySelectorAll('.size-head').forEach(function (th, j) { th.textContent = labels[j]; });
+        }
+        if (!tbody.rows.length) { addRow(); addRow(); addRow(); }
+        var add = document.getElementById('addColor');
+        if (add) add.addEventListener('click', function () { addRow().querySelector('input').focus(); });
+        tbody.addEventListener('click', function (e) {
+            if (e.target.closest('.remove-row')) { e.target.closest('tr').remove(); recalc(); }
+        });
+        table.addEventListener('input', recalc);
+        document.querySelectorAll('input[name="size_type"]').forEach(function (r) { r.addEventListener('change', relabel); });
+        relabel();
+        recalc();
+    }
+
+    // ---- BOM: consumption <-> total requirement (type either, the other follows) ----
+    function initBom() {
+        document.querySelectorAll('tr.calc-row').forEach(function (tr) {
+            var cons = tr.querySelector('.js-cons'), qty = tr.querySelector('.js-qty'),
+                req = tr.querySelector('.js-req'), src = tr.querySelector('.js-src');
+            var round = function (n, p) { return String(Math.round(n * Math.pow(10, p)) / Math.pow(10, p)); };
+            var orderQty = function () { return qty.value === '' ? parseFloat(tr.dataset.auto) || 0 : val(qty); };
+            cons.addEventListener('input', function () { src.value = 'cons'; req.value = round(orderQty() * val(cons), 2); });
+            req.addEventListener('input', function () {
+                src.value = 'req';
+                var q = orderQty();
+                cons.value = q ? round(val(req) / q, 6) : '0';
+            });
+            qty.addEventListener('input', function () {
+                qty.classList.toggle('overridden', qty.value !== '');
+                var q = orderQty();
+                if (src.value === 'req') cons.value = q ? round(val(req) / q, 6) : '0';
+                else req.value = round(q * val(cons), 2);
+            });
+        });
+        document.querySelectorAll('.sheet textarea').forEach(function (ta) {
+            var fit = function () { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+            ta.addEventListener('input', fit);
+            fit();
+        });
+    }
+
+    // ---- Costing: live totals and margin ----
+    function initCosting() {
+        var table = document.getElementById('costTable');
+        if (!table) return;
+        var summary = document.querySelector('.cost-summary');
+        function recalc() {
+            var total = 0;
+            table.querySelectorAll('tr.price-row').forEach(function (tr) {
+                var price = tr.querySelector('.js-price');
+                var amount = parseFloat(tr.dataset.req) * val(price);
+                tr.querySelector('.js-amount').textContent = fmt(amount, 2);
+                price.classList.toggle('is-missing', price.value === '');
+                total += amount;
+            });
+            document.getElementById('materialTotal').textContent = fmt(total, 2);
+            var qty = parseFloat(summary.dataset.qty) || 1, fob = parseFloat(summary.dataset.fob) || 0;
+            var pc = total / qty, totalPc = pc + (parseFloat(summary.dataset.extras) || 0), margin = fob - totalPc;
+            document.getElementById('sumDz').textContent = fmt(pc * 12, 4);
+            document.getElementById('sumPc').textContent = fmt(pc, 4);
+            document.getElementById('sumTotal').textContent = fmt(totalPc, 4);
+            var m = document.getElementById('sumMargin');
+            m.textContent = fmt(margin, 4);
+            m.className = 'col-5 text-end fw-bold ' + (margin < 0 ? 'text-danger' : 'text-success');
+            document.getElementById('sumMarginPct').textContent = fmt(fob ? margin / fob * 100 : 0, 1) + '%';
+            document.getElementById('sumMarginTotal').textContent = fmt(margin * qty, 2);
+        }
+        table.addEventListener('input', function (e) { if (e.target.classList.contains('js-price')) recalc(); });
+        table.addEventListener('click', function (e) {
+            var btn = e.target.closest('.apply-all-price');
+            if (!btn) return;
+            var value = btn.closest('.set-all').querySelector('.set-all-price').value;
+            var itemId = btn.dataset.item;
+            table.querySelectorAll('.js-price[data-item="' + itemId + '"]').forEach(function (inp) { inp.value = value; });
+            recalc();
+        });
+    }
+})();
+</script>

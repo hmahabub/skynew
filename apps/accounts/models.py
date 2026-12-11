@@ -21,15 +21,13 @@ def save_with_number(instance, field, code, *args, **kwargs):
 
 
 class Buyer(models.Model):
-    buyer_code = models.CharField(max_length=20, unique=True)
+    buyer_code = models.CharField(max_length=20, unique=True, blank=True,
+                                  help_text='Given automatically: B-00001, B-00002, ...')
     buyer_name = models.CharField(max_length=200)
     country = models.CharField(max_length=100)
     email = models.EmailField()
     phone = models.CharField(max_length=20)
     address = models.TextField()
-    credit_limit = models.DecimalField(max_digits=15, decimal_places=2, default=0)
-    credit_days = models.IntegerField(default=30)
-    outstanding_balance = models.DecimalField(max_digits=15, decimal_places=2, default=0)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -37,19 +35,15 @@ class Buyer(models.Model):
     def __str__(self):
         return f"{self.buyer_code} - {self.buyer_name}"
 
-    def get_outstanding(self):
-        """Calculate outstanding balance from invoices"""
-        total_invoiced = self.sales_invoices.filter(
-            status__in=['pending', 'partial']
-        ).aggregate(total=models.Sum('amount'))['total'] or 0
-
-        total_paid = self.sales_invoices.filter(
-            status='paid'
-        ).aggregate(total=models.Sum('paid_amount'))['total'] or 0
-
-        self.outstanding_balance = total_invoiced - total_paid
-        self.save()
-        return self.outstanding_balance
+    def save(self, *args, **kwargs):
+        # A new buyer gets its code from its id (B-00001). The id only exists
+        # after the first insert, so a temporary unique code is used until then.
+        if self.buyer_code:
+            return super().save(*args, **kwargs)
+        self.buyer_code = f"TMP{uuid.uuid4().hex[:16]}"
+        super().save(*args, **kwargs)
+        self.buyer_code = f"B-{self.pk:05d}"
+        Buyer.objects.filter(pk=self.pk).update(buyer_code=self.buyer_code)
 
 class Supplier(models.Model):
     SUPPLIER_TYPES = [
@@ -59,7 +53,8 @@ class Supplier(models.Model):
         ('service', 'Service Provider'),
     ]
 
-    supplier_code = models.CharField(max_length=20, unique=True)
+    supplier_code = models.CharField(max_length=20, unique=True, blank=True,
+                                     help_text='Given automatically: S-00001, S-00002, ...')
     supplier_name = models.CharField(max_length=200)
     supplier_type = models.CharField(max_length=20, choices=SUPPLIER_TYPES)
     email = models.EmailField()
@@ -67,8 +62,6 @@ class Supplier(models.Model):
     address = models.TextField()
     bank_name = models.CharField(max_length=200, blank=True)
     bank_account = models.CharField(max_length=50, blank=True)
-    outstanding_balance = models.DecimalField(max_digits=15, decimal_places=2, default=0)
-    credit_days = models.IntegerField(default=30)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -76,19 +69,14 @@ class Supplier(models.Model):
     def __str__(self):
         return f"{self.supplier_code} - {self.supplier_name}"
 
-    def get_outstanding(self):
-        """Calculate outstanding balance from bills"""
-        total_bills = self.purchase_orders.filter(
-            status__in=['approved', 'received']
-        ).aggregate(total=models.Sum('total_amount'))['total'] or 0
-
-        total_paid = self.purchase_orders.filter(
-            status='completed'
-        ).aggregate(total=models.Sum('advance_paid'))['total'] or 0
-
-        self.outstanding_balance = total_bills - total_paid
-        self.save()
-        return self.outstanding_balance
+    def save(self, *args, **kwargs):
+        # A new supplier gets its code from its id (S-00001), the same way buyers do.
+        if self.supplier_code:
+            return super().save(*args, **kwargs)
+        self.supplier_code = f"TMP{uuid.uuid4().hex[:16]}"
+        super().save(*args, **kwargs)
+        self.supplier_code = f"S-{self.pk:05d}"
+        Supplier.objects.filter(pk=self.pk).update(supplier_code=self.supplier_code)
 
 class Project(models.Model):
     """
@@ -141,6 +129,16 @@ class Project(models.Model):
 
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='order')
     remarks = models.TextField(blank=True, default='')
+
+    # Merchandising workspace (apps.merchandising): styles, assortment, BOM,
+    # costing and supplier POs hang off this same order.
+    style_no = models.CharField('Style no.', max_length=60, blank=True, default='')
+    factory = models.CharField(max_length=100, blank=True, default='')
+    factory_location = models.CharField(max_length=200, blank=True, default='')
+    merch_stage = models.PositiveSmallIntegerField(default=2, help_text='Furthest merchandising step unlocked.')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name='created_orders')
+
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -436,19 +434,11 @@ class Payment(models.Model):
                 self.sales_invoice.status = 'partial'
             self.sales_invoice.save()
 
-            # Update buyer outstanding
-            self.buyer.outstanding_balance -= self.amount
-            self.buyer.save()
-
         elif self.payment_type == 'payable' and self.purchase_order:
             self.purchase_order.advance_paid += self.amount
             if self.purchase_order.advance_paid >= self.purchase_order.net_amount:
                 self.purchase_order.status = 'completed'
             self.purchase_order.save()
-
-            # Update supplier outstanding
-            self.supplier.outstanding_balance -= self.amount
-            self.supplier.save()
 
         self.status = 'completed'
         self.save()

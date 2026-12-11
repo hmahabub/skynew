@@ -1,0 +1,83 @@
+{% load merch %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ po.po_number }} – Purchase Order – {{ COMPANY.company_name }}</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5px; color: #111; margin: 0; background: #eee; }
+  .toolbar { padding: 10px; text-align: center; background: #fff; border-bottom: 1px solid #ccc; }
+  .toolbar button { padding: 6px 16px; font-size: 13px; cursor: pointer; }
+  .sheet { position: relative; background: #fff; width: 277mm; margin: 10px auto; padding: 8mm; border: 1px solid #ccc; }
+  .letterhead { text-align: center; border-bottom: 2px solid #0f766e; padding-bottom: 3mm; }
+  .letterhead h1 { margin: 0; font-size: 18pt; letter-spacing: .3px; }
+  .letterhead p { margin: 1mm 0 0; font-size: 8.5pt; color: #333; }
+  .title { display: flex; justify-content: space-between; align-items: center; margin: 4mm 0 3mm; }
+  .title h2 { margin: 0; font-size: 14pt; color: #0f766e; }
+  .title .no { background: #0f766e; color: #fff; font-weight: bold; font-size: 12pt; padding: 2mm 8mm; }
+  table { width: 100%; border-collapse: collapse; }
+  .info td, .info th { border: 1px solid #bbb; padding: 3px 6px; text-align: left; vertical-align: top; }
+  .info th { background: #f0f7f6; width: 13%; white-space: nowrap; }
+  .lines { margin-top: 4mm; }
+  .lines th { background: #0f766e; color: #fff; padding: 4px; font-size: 9.5px; border: 1px solid #0f766e; }
+  .lines td { border: 1px solid #bbb; padding: 3px 5px; }
+  .n { text-align: right; white-space: nowrap; }
+  .lines tfoot td { font-weight: bold; background: #f0f7f6; }
+  .notes { margin-top: 3mm; }
+  .sign { display: flex; justify-content: space-between; gap: 12mm; margin-top: 16mm; }
+  .sign div { flex: 1; text-align: center; }
+  .sign span { display: block; min-height: 5mm; border-bottom: 1px solid #333; margin-bottom: 1mm; font-weight: bold; }
+  .stamp { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-18deg); font-size: 46pt; font-weight: 900; color: rgba(220, 53, 69, .16); border: 6px solid rgba(220, 53, 69, .16); padding: 2mm 8mm; white-space: nowrap; pointer-events: none; }
+  @media print { body { background: #fff; } .toolbar { display: none; } .sheet { margin: 0; border: none; width: auto; padding: 0; } }
+</style>
+</head>
+<body>
+<div class="toolbar"><button onclick="window.print()">Print PO</button>{% if not show_prices %} &nbsp; <small>Prices are shown to admins only.</small>{% endif %}</div>
+<main class="sheet">
+  {% if po.approval != 'approved' %}<div class="stamp">DRAFT — NOT APPROVED</div>{% elif po.status == 'cancelled' %}<div class="stamp">CANCELLED</div>{% endif %}
+  <header class="letterhead">
+    <h1>{{ COMPANY.company_name|upper }}</h1>
+    {% if COMPANY.tagline %}<p>{{ COMPANY.tagline }}</p>{% endif %}
+    <p>{{ COMPANY.document_address|linebreaksbr }}</p>
+    {% if COMPANY.contact_line %}<p>{{ COMPANY.contact_line }}</p>{% endif %}
+  </header>
+  <div class="title"><h2>PURCHASE ORDER &middot; {{ po.type_label|upper }}</h2><div class="no">{{ po.po_number }}</div></div>
+
+  <table class="info">
+    <tr><th>Supplier</th><td>{{ po.supplier.supplier_name }} ({{ po.supplier.supplier_code }}){% if po.supplier.phone or po.supplier.email %}<br>{{ po.supplier.phone }}{% if po.supplier.phone and po.supplier.email %} &middot; {% endif %}{{ po.supplier.email }}{% endif %}{% if po.supplier.address %}<br>{{ po.supplier.address|linebreaksbr }}{% endif %}</td>
+        <th>PO date</th><td>{{ po.po_date|date:"d M Y" }}</td>
+        <th>Required delivery</th><td>{{ po.delivery_date|date:"d M Y"|default:"-" }}</td></tr>
+    <tr><th>Order</th><td>{{ po.order.project_number }} &middot; Buyer PO {{ po.order.buyer_ref|default:"-" }}</td>
+        <th>Buyer</th><td>{{ po.order.buyer.buyer_name }}</td>
+        <th>Style no.</th><td>{{ po.order.style_no|default:"-" }}</td></tr>
+    <tr><th>Factory</th><td>{{ po.effective_factory|default:"-" }}{% if po.effective_factory_location %}, {{ po.effective_factory_location }}{% endif %}</td>
+        <th>Destination</th><td>{{ po.destination|default:"-" }}</td>
+        <th>Supplier PI / LC</th><td>{{ po.pi_no|default:"-" }}{% if po.lc_no %} / {{ po.lc_no }}{% endif %}</td></tr>
+    <tr><th>ETD / ETA</th><td>{{ po.etd|date:"d M Y"|default:"-" }} / {{ po.eta|date:"d M Y"|default:"-" }}</td>
+        <th>Status</th><td>{{ po.get_status_display }}</td>
+        <th>Currency</th><td>{{ po.order.currency }}</td></tr>
+  </table>
+
+  <table class="lines">
+    <thead><tr><th>#</th><th>Style</th><th>Item</th><th>Color</th><th>Size / spec</th><th>Qty</th><th>Unit</th>
+      {% if show_prices %}<th>Unit price</th><th>Amount</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for l in lines %}
+      <tr><td>{{ forloop.counter }}</td><td>{{ l.style }}</td><td>{{ l.description }}</td><td>{{ l.color }}</td><td>{{ l.spec }}</td>
+        <td class="n">{{ l.qty|num:2 }}</td><td>{{ l.unit }}</td>
+        {% if show_prices %}<td class="n">{{ l.price|num:4 }}</td><td class="n">{{ l.amount|num:2 }}</td>{% endif %}</tr>
+    {% endfor %}
+    </tbody>
+    {% if show_prices %}<tfoot><tr><td colspan="8" class="n">Total ({{ po.order.currency }})</td><td class="n">{{ po.total_amount|num:2 }}</td></tr></tfoot>{% endif %}
+  </table>
+  {% if po.notes %}<div class="notes"><b>Notes:</b> {{ po.notes|linebreaksbr }}</div>{% endif %}
+
+  <div class="sign">
+    <div><span>{{ po.creator_name }}</span>Prepared by</div>
+    <div><span>{% if po.is_approved %}{{ po.approver_name }}{% endif %}</span>Checked &amp; approved by</div>
+    <div><span></span>For {{ COMPANY.company_name }}</div>
+  </div>
+</main>
+</body>
+</html>

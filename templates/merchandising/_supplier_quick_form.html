@@ -1,0 +1,17 @@
+{% if can_edit %}
+<div class="collapse" id="newSupplier">
+    <form method="post" action="{% url 'merchandising:supplier_quick_add' %}" class="stat-card mb-3 py-3">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <h6 class="mb-2"><i class="fas fa-user-plus"></i> Add a supplier to the supplier list</h6>
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">{% include 'accounts/includes/field.html' with field=supplier_form.supplier_name %}</div>
+            <div class="col-md-2">{% include 'accounts/includes/field.html' with field=supplier_form.supplier_type %}</div>
+            <div class="col-md-2">{% include 'accounts/includes/field.html' with field=supplier_form.phone %}</div>
+            <div class="col-md-2">{% include 'accounts/includes/field.html' with field=supplier_form.email %}</div>
+            <div class="col-md-2 mb-3"><button class="btn btn-gradient w-100"><i class="fas fa-plus"></i> Add</button></div>
+        </div>
+        <div class="small text-muted">It gets the next S- code. Accounts can add the address and bank details later.</div>
+    </form>
+</div>
+{% endif %}

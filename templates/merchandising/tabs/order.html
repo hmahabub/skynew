@@ -1,0 +1,18 @@
+<form method="post" action="{% url 'merchandising:order_update' order.pk %}" class="stat-card">
+    {% csrf_token %}
+    <div class="row">
+        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.buyer %}</div>
+        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.buyer_ref %}</div>
+        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.style_no %}</div>
+        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.delivery_date %}</div>
+        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.currency %}</div>
+        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.factory %}</div>
+        <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.factory_location %}</div>
+        <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.status %}</div>
+        <div class="col-md-8">{% include 'accounts/includes/field.html' with field=form.remarks %}</div>
+    </div>
+    <div class="d-flex justify-content-between align-items-center border-top pt-3 flex-wrap gap-2">
+        <span class="small text-muted">Quantity ({{ order.order_quantity }} pcs){% if show_prices %} and value ({{ order.total_value }} {{ order.currency }}){% endif %} follow the styles.</span>
+        <button class="btn btn-gradient"><i class="fas fa-save"></i> Save order</button>
+    </div>
+</form>

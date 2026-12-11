@@ -53,8 +53,6 @@
                         <th>Country</th>
                         <th>Email</th>
                         <th>Phone</th>
-                        <th>Credit Limit</th>
-                        <th>Outstanding</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
@@ -67,12 +65,6 @@
                         <td><span class="badge bg-info">{{ buyer.country }}</span></td>
                         <td>{{ buyer.email }}</td>
                         <td>{{ buyer.phone }}</td>
-                        <td>{{ buyer.credit_limit|usd }}</td>
-                        <td>
-                            <span class="{% if buyer.outstanding_balance > 0 %}text-danger{% else %}text-success{% endif %}">
-                                {{ buyer.outstanding_balance|usd }}
-                            </span>
-                        </td>
                         <td>
                             {% if buyer.is_active %}
                                 <span class="badge bg-success">Active</span>
@@ -90,7 +82,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="9" class="text-center py-4">
+                        <td colspan="7" class="text-center py-4">
                             <i class="fas fa-users fa-3x text-muted mb-3 d-block"></i>
                             <p class="text-muted">No buyers found</p>
                             <a href="{% url 'accounts:add_buyer' %}" class="btn btn-gradient btn-sm">

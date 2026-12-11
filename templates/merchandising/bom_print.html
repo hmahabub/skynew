@@ -1,0 +1,81 @@
+{% load merch %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BOM {{ line.style }} – {{ order.project_number }} – {{ COMPANY.company_name }}</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10px; color: #111; margin: 0; background: #eee; }
+  .toolbar { padding: 10px; text-align: center; background: #fff; border-bottom: 1px solid #ccc; }
+  .toolbar button { padding: 6px 16px; font-size: 13px; cursor: pointer; }
+  .sheet { background: #fff; width: 277mm; margin: 10px auto; padding: 8mm; border: 1px solid #ccc; }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0f766e; padding-bottom: 2mm; }
+  .head h1 { margin: 0; font-size: 15pt; }
+  .head .addr { font-size: 8pt; color: #444; }
+  .head .title { text-align: right; font-size: 13pt; font-weight: bold; color: #0f766e; }
+  .info { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1mm 6mm; margin: 3mm 0; }
+  .info span { color: #555; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #0f766e; color: #fff; padding: 3px; font-size: 9px; border: 1px solid #0f766e; }
+  td { border: 1px solid #bbb; padding: 2px 4px; vertical-align: middle; }
+  tr.first td { border-top: 2px solid #777; }
+  .n { text-align: right; white-space: nowrap; }
+  .sign { display: flex; justify-content: space-between; gap: 12mm; margin-top: 14mm; }
+  .sign div { flex: 1; text-align: center; border-top: 1px solid #333; padding-top: 1mm; }
+  @media print { body { background: #fff; } .toolbar { display: none; } .sheet { margin: 0; border: none; width: auto; padding: 0; } }
+</style>
+</head>
+<body>
+<div class="toolbar"><button onclick="window.print()">Print BOM</button></div>
+<main class="sheet">
+  <div class="head">
+    <div><h1>{{ COMPANY.company_name }}</h1><div class="addr">{{ COMPANY.factory_address_lines|join:", " }}</div></div>
+    <div class="title">BILL OF MATERIALS<br><small style="color:#333;font-weight:normal">{{ line.style }}</small></div>
+  </div>
+  <div class="info">
+    <div><span>Order</span> <b>{{ order.project_number }}</b></div>
+    <div><span>Buyer</span> {{ order.buyer.buyer_name }}</div>
+    <div><span>Buyer PO</span> {{ order.buyer_ref|default:"-" }}</div>
+    <div><span>Ship date</span> {{ order.delivery_date|date:"d M Y" }}</div>
+    <div><span>Style</span> {{ line.style }}{% if line.description %} &middot; {{ line.description }}{% endif %}</div>
+    <div><span>Quantity</span> {{ line.bom_qty|num:0 }} pcs</div>
+    <div><span>Colors</span> {{ line.colors|join:", "|default:"-" }}</div>
+    <div><span>Factory</span> {{ order.factory|default:"-" }}</div>
+  </div>
+  <table>
+    <thead><tr><th>Sl</th><th>Type</th><th>Item</th><th>Placement</th><th>Body color</th><th>Color combination</th><th>Size / spec</th>
+      <th>Order qty</th><th>Cons. / pc</th><th>Total req.</th><th>Unit</th><th>Supplier</th></tr></thead>
+    <tbody>
+    {% for item in items %}
+      {% with n=item.row_list|length %}
+      {% for row in item.row_list %}
+      <tr class="{% if forloop.first %}first{% endif %}">
+        {% if forloop.first %}
+        <td rowspan="{{ n }}">{{ forloop.parentloop.counter }}</td>
+        <td rowspan="{{ n }}">{{ item.get_category_display }}</td>
+        <td rowspan="{{ n }}"><b>{{ item.name }}</b></td>
+        <td rowspan="{{ n }}">{{ item.placement }}</td>
+        {% endif %}
+        <td>{{ row.body_label }}</td>
+        <td>{{ row.color_combo }}</td>
+        <td>{{ row.spec|default:row.size_label }}</td>
+        <td class="n">{{ row.order_qty|num:0 }}</td>
+        <td class="n">{{ row.consumption|fixed:4 }}</td>
+        <td class="n"><b>{{ row.requirement|num:2 }}</b></td>
+        {% if forloop.first %}
+        <td rowspan="{{ n }}">{{ item.unit }}</td>
+        <td rowspan="{{ n }}">{{ item.supplier.supplier_name|default:"" }}</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+      {% endwith %}
+    {% empty %}
+      <tr><td colspan="12" style="text-align:center;color:#777">No materials.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="sign"><div>Prepared by{% if prepared_by %} ({{ prepared_by }}){% endif %}</div><div>Checked by</div><div>Approved by</div></div>
+</main>
+</body>
+</html>

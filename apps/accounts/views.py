@@ -161,7 +161,7 @@ def buyers_list(request):
         )
 
     context = {
-        'active': 'accounts',
+        'active': 'merchandising',
         'page_title': 'Buyers',
         'buyers': buyers,
         'search': search,
@@ -181,7 +181,7 @@ def add_buyer(request):
         form = BuyerForm()
 
     context = {
-        'active': 'accounts',
+        'active': 'merchandising',
         'page_title': 'Add Buyer',
         'form': form,
     }
@@ -201,7 +201,7 @@ def edit_buyer(request, pk):
         form = BuyerForm(instance=buyer)
 
     context = {
-        'active': 'accounts',
+        'active': 'merchandising',
         'page_title': 'Edit Buyer',
         'form': form,
         'buyer': buyer,
@@ -223,7 +223,7 @@ def suppliers_list(request):
         )
 
     context = {
-        'active': 'accounts',
+        'active': 'merchandising',
         'page_title': 'Suppliers',
         'suppliers': suppliers,
         'search': search,
@@ -243,7 +243,7 @@ def add_supplier(request):
         form = SupplierForm()
 
     context = {
-        'active': 'accounts',
+        'active': 'merchandising',
         'page_title': 'Add Supplier',
         'form': form,
     }
@@ -263,7 +263,7 @@ def edit_supplier(request, pk):
         form = SupplierForm(instance=supplier)
 
     context = {
-        'active': 'accounts',
+        'active': 'merchandising',
         'page_title': 'Edit Supplier',
         'form': form,
         'supplier': supplier,
@@ -1046,7 +1046,7 @@ def cost_sheets(request):
         cost_sheets = cost_sheets.filter(style_id=style)
 
     context = {
-        'active': 'accounts',
+        'active': 'merchandising',
         'page_title': 'Cost Sheets',
         'cost_sheets': cost_sheets,
         'styles': Project.objects.filter(is_active=True),
@@ -1071,7 +1071,7 @@ def add_cost_sheet(request):
         form = CostSheetForm()
 
     context = {
-        'active': 'accounts',
+        'active': 'merchandising',
         'page_title': 'Add Cost Sheet',
         'form': form,
     }
@@ -1092,7 +1092,7 @@ def edit_cost_sheet(request, pk):
         form = CostSheetForm(instance=cost_sheet)
 
     context = {
-        'active': 'accounts',
+        'active': 'merchandising',
         'page_title': 'Edit Cost Sheet',
         'form': form,
         'cost_sheet': cost_sheet,

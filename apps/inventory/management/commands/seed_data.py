@@ -123,8 +123,6 @@ class Command(BaseCommand):
                     email=f"orders@{name.lower().split()[0]}.example.com",
                     phone=f"+1{random.randint(2000000000, 9999999999)}",
                     address=f"{random.randint(10,999)} Trade Ave, {country}",
-                    credit_limit=Decimal(random.randint(50000, 300000)),
-                    credit_days=random.choice([30, 45, 60]),
                 ),
             )
             self.buyers.append(obj)
@@ -149,7 +147,6 @@ class Command(BaseCommand):
                     address=f"{random.randint(1,200)} Industrial Rd, Dhaka",
                     bank_name="Prime Bank Ltd",
                     bank_account=str(random.randint(10**9, 10**10 - 1)),
-                    credit_days=random.choice([15, 30, 45]),
                 ),
             )
             self.suppliers.append(obj)

@@ -18,6 +18,9 @@
                 <span class="badge bg-{% if project.status == 'order' %}success{% elif project.status == 'production' %}warning{% elif project.status == 'delivered' %}info{% elif project.status == 'cancelled' %}danger{% else %}secondary{% endif %} me-2">
                     {{ project.get_status_display }}
                 </span>
+                <a href="{% url 'merchandising:order_detail' project.pk %}" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-tshirt"></i> Merchandising
+                </a>
                 <a href="{% url 'accounts:edit_project' project.pk %}" class="btn btn-outline-warning btn-sm">
                     <i class="fas fa-edit"></i> Edit
                 </a>

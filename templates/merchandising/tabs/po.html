@@ -1,0 +1,171 @@
+{% load merch %}
+{% include 'merchandising/_supplier_quick_form.html' %}
+{# ---- 1. Materials not on a PO yet: choose suppliers, then raise ---- #}
+{% if pending %}
+<div class="stat-card p-0 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-bottom">
+        <div>
+            <h6 class="mb-1"><i class="fas fa-hourglass-half"></i> Materials not ordered yet &mdash; choose suppliers</h6>
+            <div class="text-muted small">Raising creates one PO per supplier and material type. Materials without a supplier stay here. Suppliers come from the supplier list.</div>
+        </div>
+        <div class="d-flex gap-1">
+            {% include 'merchandising/_supplier_quick_add.html' %}
+            <button class="btn btn-sm btn-outline-primary" form="assignForm" name="action" value="save"><i class="fas fa-save"></i> Save suppliers</button>
+            <button class="btn btn-sm btn-gradient" form="assignForm" name="action" value="generate"><i class="fas fa-magic"></i> Raise supplier POs</button>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table sheet mb-0">
+            <thead><tr>
+                <th class="c-sl">Sl</th><th>Style</th><th class="c-type">Type</th><th class="c-item">Item</th><th>Placement</th>
+                <th class="text-end">Rows</th><th class="text-end">Total req.</th><th class="c-unit">Unit</th><th style="width:240px">Supplier</th>
+            </tr></thead>
+            <tbody>
+            {% for item in pending %}
+            <tr>
+                <td class="c-sl text-center text-muted">{{ forloop.counter }}</td>
+                <td class="ro">{{ item.line.style }}</td>
+                <td class="ro">{{ item.get_category_display }}</td>
+                <td class="ro">{{ item.name }}</td>
+                <td class="ro">{{ item.placement }}</td>
+                <td class="ro text-end">{{ item.pending_rows|length }}</td>
+                <td class="ro text-end">{{ item.pending_req|num:2 }}</td>
+                <td class="ro">{{ item.unit }}</td>
+                <td><select name="s-{{ item.pk }}" form="assignForm" class="{% if not item.supplier_id %}is-missing{% endif %}">{% include 'merchandising/_supplier_options.html' with selected=item.supplier_id %}</select></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+<form id="assignForm" method="post" action="{% url 'merchandising:po_assign' order.pk %}">{% csrf_token %}</form>
+{% elif not pos %}
+<div class="alert alert-info">No BOM materials to order.</div>
+{% endif %}
+
+{# ---- 2. The POs ---- #}
+{% if movable_targets|length > 1 %}
+<div class="continue-bar mb-3">
+    <span class="text-muted small"><i class="fas fa-object-group"></i> To merge POs to the same supplier, tick them and merge. To split or rearrange, tick lines inside a PO and move them. Approved POs are locked.</span>
+    <button class="btn btn-sm btn-outline-primary" form="mergeForm" data-confirm="Merge the ticked POs into one?"><i class="fas fa-object-group"></i> Merge ticked POs</button>
+</div>
+<form id="mergeForm" method="post" action="{% url 'merchandising:po_merge' order.pk %}">{% csrf_token %}</form>
+{% endif %}
+
+{% for po, f in pos %}
+<div class="stat-card p-0 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-bottom">
+        <div class="d-flex align-items-start gap-2">
+            {% if movable_targets|length > 1 and po.can_edit %}<input type="checkbox" class="form-check-input mt-2" name="po" value="{{ po.pk }}" form="mergeForm" title="Tick to merge">{% endif %}
+            <div>
+                <a class="fw-bold fs-5 text-decoration-none" href="{% url 'merchandising:po_print' po.pk %}" target="_blank">{{ po.po_number }}</a>
+                <span class="ms-2">{{ po.supplier.supplier_name }} <span class="text-muted small">{{ po.supplier.supplier_code }}</span></span>
+                <span class="badge type-badge ms-1">{{ po.type_label }}</span>
+                <span class="badge po-status-{{ po.status }} ms-1">{{ po.get_status_display }}</span>
+                <div class="small text-muted mt-1">
+                    PO date {{ po.po_date|date:"d M Y" }}
+                    {% if po.delivery_date %} &middot; Delivery {{ po.delivery_date|date:"d M Y" }}{% endif %}
+                    {% if po.pi_no %} &middot; PI {{ po.pi_no }}{% endif %}{% if po.lc_no %} &middot; LC {{ po.lc_no }}{% endif %}
+                    {% if po.destination %} &middot; Dest. {{ po.destination }}{% endif %}
+                    {% if po.etd %} &middot; ETD {{ po.etd|date:"d M" }}{% endif %}{% if po.eta %} &middot; ETA {{ po.eta|date:"d M" }}{% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="d-flex gap-1">
+            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#poDetails{{ po.pk }}"><i class="fas fa-pen"></i> Details</button>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'merchandising:po_print' po.pk %}" target="_blank"><i class="fas fa-print"></i> Print</a>
+            {% if po.can_edit %}<button class="btn btn-sm btn-outline-danger" form="pod{{ po.pk }}" data-confirm="Delete {{ po.po_number }}? Its materials go back to the not-ordered list."><i class="fas fa-trash"></i></button>{% endif %}
+        </div>
+    </div>
+
+    <div class="collapse" id="poDetails{{ po.pk }}">
+        <form method="post" action="{% url 'merchandising:po_update' order.pk po.pk %}" class="p-3 border-bottom bg-light">
+            {% csrf_token %}
+            <div class="row g-2">
+                <div class="col-md-6">{% include 'accounts/includes/field.html' with field=f.supplier %}</div>
+                <div class="col-md-3">{% include 'accounts/includes/field.html' with field=f.material_type %}</div>
+                <div class="col-md-3">{% include 'accounts/includes/field.html' with field=f.status %}</div>
+                <div class="col-md-3">{% include 'accounts/includes/field.html' with field=f.po_date %}</div>
+                <div class="col-md-3">{% include 'accounts/includes/field.html' with field=f.delivery_date %}</div>
+                <div class="col-md-3">{% include 'accounts/includes/field.html' with field=f.pi_no %}</div>
+                <div class="col-md-3">{% include 'accounts/includes/field.html' with field=f.lc_no %}</div>
+                <div class="col-md-3">{% include 'accounts/includes/field.html' with field=f.etd %}</div>
+                <div class="col-md-3">{% include 'accounts/includes/field.html' with field=f.eta %}</div>
+                <div class="col-md-4">{% include 'accounts/includes/field.html' with field=f.factory %}</div>
+                <div class="col-md-4">{% include 'accounts/includes/field.html' with field=f.factory_location %}</div>
+                <div class="col-md-4">{% include 'accounts/includes/field.html' with field=f.destination %}</div>
+                <div class="col-12">{% include 'accounts/includes/field.html' with field=f.notes %}</div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="small text-muted">{% if po.is_approved %}The supplier and type are fixed once approved. Status: Issued, then Closed when done, or Cancelled.{% else %}Stays Draft until an admin approves it; approval issues it.{% endif %}</span>
+                <button class="btn btn-sm btn-gradient"><i class="fas fa-save"></i> Save details</button>
+            </div>
+        </form>
+    </div>
+
+    {% include 'merchandising/_po_approval.html' with next=request.get_full_path %}
+
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle po-lines">
+            <thead><tr>
+                {% if po.can_edit %}<th style="width:32px"><input type="checkbox" class="form-check-input check-all" title="Tick all lines"></th>{% endif %}
+                <th>#</th><th>Style</th><th>Item</th><th>Color</th><th>Size / spec</th><th class="text-end" style="width:130px">Qty</th><th>Unit</th>
+                {% if show_prices %}<th class="text-end" style="width:120px">Price</th><th class="text-end">Amount</th>{% endif %}
+            </tr></thead>
+            <tbody>
+            {% for l in po.lines.all %}
+            <tr>
+                {% if po.can_edit %}<td><input type="checkbox" class="form-check-input" name="line" value="{{ l.pk }}" form="pom{{ po.pk }}"></td>{% endif %}
+                <td class="text-muted">{{ forloop.counter }}</td><td>{{ l.style }}</td><td>{{ l.description }}</td><td>{{ l.color }}</td><td>{{ l.spec }}</td>
+                {% if po.can_edit %}
+                <td><input class="form-control form-control-sm text-end" type="number" step="any" min="0" name="l-{{ l.pk }}-qty" value="{{ l.qty|plain }}" form="pol{{ po.pk }}"></td>
+                {% else %}
+                <td class="text-end">{{ l.qty|num:2 }}</td>
+                {% endif %}
+                <td>{{ l.unit }}</td>
+                {% if show_prices %}
+                    {% if po.can_edit %}
+                    <td><input class="form-control form-control-sm text-end {% if l.price is None %}is-missing{% endif %}" type="number" step="any" min="0" name="l-{{ l.pk }}-price" value="{{ l.price|plain }}" form="pol{{ po.pk }}"></td>
+                    {% else %}
+                    <td class="text-end">{{ l.price|num:4 }}</td>
+                    {% endif %}
+                    <td class="text-end">{{ l.amount|num:2 }}</td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+            </tbody>
+            <tfoot><tr>
+                {% if po.can_edit %}
+                <td colspan="6">
+                    <div class="d-flex align-items-center gap-1">
+                        <span class="small text-muted text-nowrap">Move ticked lines to</span>
+                        <select class="form-select form-select-sm" name="target" form="pom{{ po.pk }}" style="max-width:300px" required>
+                            <option value="">Choose&hellip;</option>
+                            {% for other in movable_targets %}{% if other.pk != po.pk %}<option value="{{ other.pk }}">{{ other.po_number }} &mdash; {{ other.supplier.supplier_name }} ({{ other.type_label }})</option>{% endif %}{% endfor %}
+                            <option value="new">A new PO to {{ po.supplier.supplier_name }}</option>
+                            <option value="pending">Not ordered (take off this PO)</option>
+                        </select>
+                        <button class="btn btn-sm btn-outline-secondary" form="pom{{ po.pk }}"><i class="fas fa-exchange-alt"></i> Move</button>
+                    </div>
+                </td>
+                <td colspan="{% if show_prices %}3{% else %}2{% endif %}" class="text-end">
+                    <button class="btn btn-sm btn-outline-primary" form="pol{{ po.pk }}"><i class="fas fa-save"></i> Save lines</button>
+                </td>
+                {% else %}
+                <td colspan="{% if show_prices %}8{% else %}7{% endif %}" class="text-end small text-muted">
+                    <i class="fas fa-lock"></i>
+                    {% if po.is_approved %}Approved &mdash; {% if user.is_superuser %}reopen it to change lines.{% else %}an admin can reopen it for changes.{% endif %}
+                    {% else %}Only {{ creator|default:"the order's creator" }} or an admin can change this order's POs.{% endif %}
+                </td>
+                {% endif %}
+                {% if show_prices %}<td class="text-end fw-bold">{{ po.total_amount|num:2 }}</td>{% endif %}
+            </tr></tfoot>
+        </table>
+    </div>
+</div>
+{% if po.can_edit %}
+<form id="pol{{ po.pk }}" method="post" action="{% url 'merchandising:po_lines_save' order.pk po.pk %}">{% csrf_token %}</form>
+<form id="pom{{ po.pk }}" method="post" action="{% url 'merchandising:po_move' order.pk po.pk %}">{% csrf_token %}</form>
+<form id="pod{{ po.pk }}" method="post" action="{% url 'merchandising:po_delete' order.pk po.pk %}">{% csrf_token %}</form>
+{% endif %}
+{% endfor %}

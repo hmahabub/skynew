@@ -1,0 +1,41 @@
+{% extends 'base/base.html' %}
+
+{% block title %}New Order - {{ COMPANY.erp_name }}{% endblock %}
+{% block page_title %}New Order{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+            {% if no_buyers %}
+            <div class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle"></i> There are no buyers yet.
+                {% if user.is_superuser %}<a href="{% url 'accounts:add_buyer' %}">Add a buyer</a> first.{% else %}Ask an admin to add the buyer first.{% endif %}
+            </div>
+            {% endif %}
+            <form method="post" class="stat-card">
+                {% csrf_token %}
+                <h6 class="text-muted text-uppercase small mb-3">Step 1 &middot; Order</h6>
+                {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+                <div class="row">
+                    <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.buyer %}</div>
+                    <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.buyer_ref %}</div>
+                    <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.style_no %}</div>
+                    <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.delivery_date %}</div>
+                    <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.currency %}</div>
+                    <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.factory %}</div>
+                    <div class="col-md-6">{% include 'accounts/includes/field.html' with field=form.factory_location %}</div>
+                    <div class="col-md-4">{% include 'accounts/includes/field.html' with field=form.status %}</div>
+                    <div class="col-md-8">{% include 'accounts/includes/field.html' with field=form.remarks %}</div>
+                </div>
+                <p class="small text-muted">The order number (e.g. 26ORD00012) is given automatically. Quantity and value come from the styles you add next.</p>
+                <div class="border-top pt-3">
+                    <button class="btn btn-gradient"><i class="fas fa-arrow-right"></i> Create &amp; add styles</button>
+                    <a href="{% url 'merchandising:order_list' %}" class="btn btn-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% include 'merchandising/_datalists.html' %}
+{% endblock %}

@@ -1,0 +1,34 @@
+{# Approval bar for one supplier PO. Needs: po, user, next (URL to come back to). #}
+<div class="approval-bar approval-{{ po.approval }}">
+    <div>
+        {% if po.approval == 'approved' %}
+            <i class="fas fa-check-circle"></i> <b>Approved</b>{% if po.approver_name %} by {{ po.approver_name }}{% endif %}{% if po.approved_at %} on {{ po.approved_at|date:"d M Y" }}{% endif %}
+            <span class="text-muted"> &middot; lines locked</span>
+        {% elif po.approval == 'rejected' %}
+            <i class="fas fa-times-circle"></i> <b>Sent back</b> &mdash; {{ po.approval_note }}
+        {% else %}
+            <i class="fas fa-hourglass-half"></i> <b>Pending approval</b>{% if user.is_superuser and po.unpriced_count %} <span class="text-danger">&middot; {{ po.unpriced_count }} line(s) need a price</span>{% endif %}
+        {% endif %}
+        <span class="text-muted">&middot; raised by {{ po.creator_name|default:"-" }} on {{ po.created_at|date:"d M Y" }}</span>
+    </div>
+    <div class="d-flex gap-1">
+        {% if user.is_superuser %}
+            {% if po.approval == 'approved' %}
+            <form method="post" action="{% url 'merchandising:po_reopen' po.order_id po.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+                <button class="btn btn-sm btn-outline-secondary" data-confirm="Reopen {{ po.po_number }} for changes? It will need approving again."><i class="fas fa-unlock"></i> Reopen</button></form>
+            {% else %}
+            <form method="post" action="{% url 'merchandising:po_approve' po.order_id po.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+                <button class="btn btn-sm btn-success"><i class="fas fa-check"></i> Approve</button></form>
+                {% if po.approval == 'pending' %}
+                <form method="post" action="{% url 'merchandising:po_reject' po.order_id po.pk %}" class="d-flex gap-1">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+                    <input class="form-control form-control-sm" name="note" placeholder="Reason to send back" required style="width:190px">
+                    <button class="btn btn-sm btn-outline-danger"><i class="fas fa-undo"></i> Send back</button></form>
+                {% endif %}
+            {% endif %}
+        {% endif %}
+        {% if po.approval == 'rejected' and po.can_edit %}
+        <form method="post" action="{% url 'merchandising:po_resubmit' po.order_id po.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+            <button class="btn btn-sm btn-outline-primary"><i class="fas fa-paper-plane"></i> Send for approval again</button></form>
+        {% endif %}
+    </div>
+</div>

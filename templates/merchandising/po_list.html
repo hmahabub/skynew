@@ -1,0 +1,70 @@
+{% extends 'base/base.html' %}
+{% load merch %}
+
+{% block title %}Supplier POs - {{ COMPANY.erp_name }}{% endblock %}
+{% block page_title %}Supplier POs{% endblock %}
+{% block extra_css %}{% include 'merchandising/_assets.html' %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="page-header">
+        <h5 class="mb-1">Supplier POs</h5>
+        <p class="text-muted small mb-0">Every purchase order raised from an order's BOM. Raise new ones from the order's Supplier PO step.</p>
+    </div>
+
+    <div class="filter-section">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small">Supplier</label>
+                <select name="supplier" class="form-select" onchange="this.form.submit()">
+                    <option value="">All suppliers</option>
+                    {% for s in suppliers %}<option value="{{ s.pk }}" {% if supplier_id == s.pk|stringformat:"d" %}selected{% endif %}>{{ s.supplier_name }} ({{ s.supplier_code }})</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Search</label>
+                <input type="text" name="q" class="form-control" value="{{ q }}" placeholder="PO no., supplier, order no., buyer PO, PI, LC">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Approval</label>
+                <select name="approval" class="form-select" onchange="this.form.submit()">
+                    <option value="">All</option>
+                    {% for key, label in approval_choices %}<option value="{{ key }}" {% if approval == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2"><button class="btn btn-primary w-100"><i class="fas fa-search"></i> Search</button></div>
+        </form>
+    </div>
+
+    <div class="stat-card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr>
+                    <th>PO No.</th><th>Supplier</th><th>Type</th><th>Order</th><th>PO date</th><th>Delivery</th><th>PI / LC</th>
+                    {% if show_prices %}<th class="text-end">Amount</th>{% endif %}
+                    <th>Status</th><th>Approval</th><th></th>
+                </tr></thead>
+                <tbody>
+                {% for po in pos %}
+                <tr>
+                    <td><a href="{% url 'merchandising:order_detail' po.order_id %}?tab=po"><strong>{{ po.po_number }}</strong></a></td>
+                    <td>{{ po.supplier.supplier_name }}</td>
+                    <td><span class="badge type-badge">{{ po.type_label }}</span></td>
+                    <td>{{ po.order.project_number }}<div class="small text-muted">{{ po.order.buyer.buyer_name }}</div></td>
+                    <td>{{ po.po_date|date:"d M Y" }}</td>
+                    <td>{{ po.delivery_date|date:"d M Y"|default:"-" }}</td>
+                    <td class="small">{{ po.pi_no|default:"-" }}{% if po.lc_no %}<br>LC {{ po.lc_no }}{% endif %}</td>
+                    {% if show_prices %}<td class="text-end">{{ po.total_amount|num:2 }}</td>{% endif %}
+                    <td><span class="badge po-status-{{ po.status }}">{{ po.get_status_display }}</span></td>
+                    <td><span class="badge {% if po.approval == 'approved' %}bg-success{% elif po.approval == 'rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ po.get_approval_display }}</span></td>
+                    <td><a class="btn btn-sm btn-outline-secondary" href="{% url 'merchandising:po_print' po.pk %}" target="_blank" title="Print"><i class="fas fa-print"></i></a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="11" class="text-center text-muted py-4">No supplier POs found.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{# params: next_stage, next_key, next_label, hint, can_continue #}
+<div class="continue-bar mb-3">
+    <span class="text-muted small">{{ hint }}</span>
+    {% if order.merch_stage >= next_stage %}
+        <a class="btn btn-outline-primary" href="?tab={{ next_key }}{% if line %}&line={{ line.pk }}{% endif %}">{{ next_label }} <i class="fas fa-arrow-right"></i></a>
+    {% else %}
+        <form method="post" action="{% url 'merchandising:advance' order.pk next_stage %}">{% csrf_token %}
+            <button class="btn btn-gradient" {% if not can_continue %}disabled title="Complete this step first"{% endif %}>
+                <i class="fas fa-check-circle"></i> Complete &amp; continue to {{ next_label }}
+            </button>
+        </form>
+    {% endif %}
+</div>

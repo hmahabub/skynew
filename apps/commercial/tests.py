@@ -202,11 +202,13 @@ class AccessTests(CommercialTestCase):
         # Accounting's money screens stay admin-only.
         for url in [reverse('accounts:payments_list'), reverse('accounts:lc_loans'), reverse('accounts:add_lc_loan', args=[lc.pk])]:
             self.assertEqual(self.client.get(url).status_code, 302, url)
-        # Sidebar: Commercial yes, Accounting no; lands on PIs after login.
+        # Sidebar: Commercial yes, Accounting no; the home dashboard shows their Commercial card.
         page = self.client.get(reverse('commercial:pi_list'))
         self.assertContains(page, 'id="commercialMenu"')
         self.assertNotContains(page, 'id="accountsMenu"')
-        self.assertRedirects(self.client.get('/'), reverse('commercial:pi_list'))
+        home = self.client.get('/')
+        self.assertContains(home, 'Open buyer PIs')
+        self.assertNotContains(home, 'Cash &amp; bank balance')
 
     def test_warehouse_user_has_no_commercial(self):
         self.client.force_login(self.user_in('Inventory'))

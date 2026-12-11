@@ -1,0 +1,53 @@
+{% load merch %}
+<div class="stat-card p-0 mb-3">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr>
+                <th style="width:40px">#</th><th>Style</th><th>Item / Description</th>
+                <th class="text-end" style="width:140px">Qty (pcs)</th><th class="text-end" style="width:140px">FOB / pc</th>
+                <th class="text-end" style="width:140px">Amount</th><th style="width:110px"></th>
+            </tr></thead>
+            <tbody>
+            {% for ln, f in line_forms %}
+                <tr>
+                    <td class="text-muted">{{ forloop.counter }}</td>
+                    <td><input class="form-control form-control-sm" name="{{ f.style.html_name }}" value="{{ f.style.value }}" form="lf{{ ln.pk }}" required></td>
+                    <td><input class="form-control form-control-sm" name="{{ f.description.html_name }}" value="{{ f.description.value|default:'' }}" form="lf{{ ln.pk }}"></td>
+                    <td><input class="form-control form-control-sm text-end" type="number" min="1" name="{{ f.qty.html_name }}" value="{{ f.qty.value }}" form="lf{{ ln.pk }}" required></td>
+                    <td><input class="form-control form-control-sm text-end" type="number" step="0.0001" min="0" name="{{ f.unit_price.html_name }}" value="{{ ln.unit_price|plain }}" form="lf{{ ln.pk }}" required></td>
+                    <td class="text-end fw-semibold">{{ ln.amount|num:2 }}</td>
+                    <td class="text-end text-nowrap">
+                        <button class="btn btn-sm btn-outline-primary" form="lf{{ ln.pk }}" title="Save"><i class="fas fa-save"></i></button>
+                        <button class="btn btn-sm btn-outline-danger" form="ld{{ ln.pk }}" title="Delete" data-confirm="Delete style {{ ln.style }} with its assortment, BOM and costing?"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No styles yet &mdash; add the first one below.</td></tr>
+            {% endfor %}
+            </tbody>
+            {% if lines %}
+            <tfoot><tr class="fw-bold"><td></td><td colspan="2">Total</td><td class="text-end">{{ total_qty|num:0 }}</td><td></td><td class="text-end">{{ total_amount|num:2 }} {{ order.currency }}</td><td></td></tr></tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+{% for ln, f in line_forms %}
+<form id="lf{{ ln.pk }}" method="post" action="{% url 'merchandising:line_update' order.pk ln.pk %}">{% csrf_token %}</form>
+<form id="ld{{ ln.pk }}" method="post" action="{% url 'merchandising:line_delete' order.pk ln.pk %}">{% csrf_token %}</form>
+{% endfor %}
+
+<div class="stat-card mb-3">
+    <h6 class="mb-3"><i class="fas fa-plus-circle"></i> Add a style</h6>
+    <form method="post" action="{% url 'merchandising:line_add' order.pk %}">
+        {% csrf_token %}
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3"><label class="form-label small">Style *</label>{{ new_line_form.style }}</div>
+            <div class="col-md-4"><label class="form-label small">Item / Description</label>{{ new_line_form.description }}</div>
+            <div class="col-md-2"><label class="form-label small">Qty (pcs) *</label>{{ new_line_form.qty }}</div>
+            <div class="col-md-2"><label class="form-label small">FOB / pc *</label>{{ new_line_form.unit_price }}</div>
+            <div class="col-md-1"><button class="btn btn-gradient w-100"><i class="fas fa-plus"></i> Add</button></div>
+        </div>
+    </form>
+</div>
+
+{% include 'merchandising/tabs/_continue.html' with next_stage=3 next_key='assortment' next_label='Assortment' hint='Add every style on the buyer PO, then continue. The order quantity and value follow these lines.' %}
